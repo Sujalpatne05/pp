@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "id": "1768122379014-tqhr1iwhv",
+      "name": "Test User",
+      "email": "test@example.com",
+      "role": "admin",
+      "createdAt": "2026-01-11T09:06:19.014Z",
+      "updatedAt": "2026-01-11T09:06:19.014Z"
+    }
+  ],
+  "lastUpdated": "2026-01-11T09:06:19.014Z",
+  "totalRecords": 1
+}
