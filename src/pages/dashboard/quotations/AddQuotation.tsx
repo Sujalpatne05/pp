@@ -1,26 +1,29 @@
-﻿import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+﻿import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
+import { useCustomers, useProducts, useQuotations } from "@/hooks/useBackend";
 import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const AddQuotation = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { customers, products, addQuotation, quotations } = useStore();
-  
+
+  const { data: customers = [] } = useCustomers();
+  const { data: products = [] } = useProducts();
+  const { data: quotations = [], create } = useQuotations();
+
   const [customerId, setCustomerId] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [items, setItems] = useState<{ productId: string; quantity: number; price: number }[]>([
-    { productId: "", quantity: 1, price: 0 }
+    { productId: "", quantity: 1, price: 0 },
   ]);
 
-  const quotationNo = `QT-₹{String(quotations.length + 1).padStart(3, '0')}`;
+  const quotationNo = `QT-${String(quotations.length + 1).padStart(3, "0")}`;
 
   const addItem = () => {
     setItems([...items, { productId: "", quantity: 1, price: 0 }]);
@@ -35,11 +38,11 @@ const AddQuotation = () => {
   const updateItem = (index: number, field: string, value: string | number) => {
     const newItems = [...items];
     if (field === "productId") {
-      const product = products.find(p => p.id === value);
-      newItems[index] = { 
-        ...newItems[index], 
+      const product = products.find((p: any) => p.id === value);
+      newItems[index] = {
+        ...newItems[index],
         productId: value as string,
-        price: product?.price || 0
+        price: product?.price || 0,
       };
     } else {
       newItems[index] = { ...newItems[index], [field]: value };
@@ -47,12 +50,12 @@ const AddQuotation = () => {
     setItems(newItems);
   };
 
-  const total = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
+  const total = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!customerId || !validUntil || items.some(item => !item.productId)) {
+
+    if (!customerId || !validUntil || items.some((i) => !i.productId)) {
       toast({
         title: "Error",
         description: "Please fill in all required fields",
@@ -61,7 +64,7 @@ const AddQuotation = () => {
       return;
     }
 
-    addQuotation({
+    const result = await create({
       quotationNo,
       customerId,
       items,
@@ -70,18 +73,19 @@ const AddQuotation = () => {
       status: "draft",
     });
 
-    toast({
-      title: "Quotation Created",
-      description: `Quotation ₹{quotationNo} has been created successfully.`,
-    });
-
-    navigate("/dashboard/quotations/list");
+    if (result.success) {
+      toast({
+        title: "Quotation Created",
+        description: `Quotation ${quotationNo} created successfully`,
+      });
+      navigate("/dashboard/quotations/list");
+    }
   };
 
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold">Add Quotation</h1>
-      
+
       <Card>
         <CardHeader>
           <CardTitle>Quotation Details</CardTitle>
@@ -93,14 +97,15 @@ const AddQuotation = () => {
                 <Label>Quotation No</Label>
                 <Input value={quotationNo} disabled />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="customer">Customer *</Label>
+                <Label>Customer *</Label>
                 <Select value={customerId} onValueChange={setCustomerId}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select customer" />
                   </SelectTrigger>
                   <SelectContent>
-                    {customers.map((customer) => (
+                    {customers.map((customer: any) => (
                       <SelectItem key={customer.id} value={customer.id}>
                         {customer.name}
                       </SelectItem>
@@ -108,14 +113,13 @@ const AddQuotation = () => {
                   </SelectContent>
                 </Select>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="validUntil">Valid Until *</Label>
+                <Label>Valid Until *</Label>
                 <Input
-                  id="validUntil"
                   type="date"
                   value={validUntil}
                   onChange={(e) => setValidUntil(e.target.value)}
-                  required
                 />
               </div>
             </div>
@@ -134,13 +138,13 @@ const AddQuotation = () => {
                     <Label>Product</Label>
                     <Select
                       value={item.productId}
-                      onValueChange={(value) => updateItem(index, "productId", value)}
+                      onValueChange={(v) => updateItem(index, "productId", v)}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="Select product" />
                       </SelectTrigger>
                       <SelectContent>
-                        {products.map((product) => (
+                        {products.map((product: any) => (
                           <SelectItem key={product.id} value={product.id}>
                             {product.name}
                           </SelectItem>
@@ -148,28 +152,35 @@ const AddQuotation = () => {
                       </SelectContent>
                     </Select>
                   </div>
+
                   <div className="col-span-2 space-y-1">
                     <Label>Quantity</Label>
                     <Input
                       type="number"
                       min="1"
                       value={item.quantity}
-                      onChange={(e) => updateItem(index, "quantity", parseInt(e.target.value) || 1)}
+                      onChange={(e) =>
+                        updateItem(index, "quantity", parseInt(e.target.value) || 1)
+                      }
                     />
                   </div>
+
                   <div className="col-span-2 space-y-1">
                     <Label>Price</Label>
                     <Input
                       type="number"
-                      step="0.01"
                       value={item.price}
-                      onChange={(e) => updateItem(index, "price", parseFloat(e.target.value) || 0)}
+                      onChange={(e) =>
+                        updateItem(index, "price", parseFloat(e.target.value) || 0)
+                      }
                     />
                   </div>
+
                   <div className="col-span-2 space-y-1">
                     <Label>Subtotal</Label>
                     <Input value={(item.quantity * item.price).toFixed(2)} disabled />
                   </div>
+
                   <div className="col-span-1">
                     <Button
                       type="button"
@@ -184,16 +195,18 @@ const AddQuotation = () => {
                 </div>
               ))}
 
-              <div className="flex justify-end">
-                <div className="text-xl font-bold">
-                  Total: ₹{total.toFixed(2)}
-                </div>
+              <div className="flex justify-end text-xl font-bold">
+                Total: ₹{total.toFixed(2)}
               </div>
             </div>
 
             <div className="flex gap-4">
               <Button type="submit">Create Quotation</Button>
-              <Button type="button" variant="outline" onClick={() => navigate("/dashboard/quotations/list")}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate("/dashboard/quotations/list")}
+              >
                 Cancel
               </Button>
             </div>

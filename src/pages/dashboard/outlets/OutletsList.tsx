@@ -1,44 +1,36 @@
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Trash2, Plus, Search, Download } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
-import { useToast } from "@/hooks/use-toast";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import { useOutlets } from "@/hooks/useBackend";
+import { Download, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const OutletsList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { outlets, updateOutlet, deleteOutlet } = useStore();
+  const { data: outlets = [], update, remove, loading } = useOutlets();
+
   const [searchQuery, setSearchQuery] = useState("");
   const [editingOutlet, setEditingOutlet] = useState<any>(null);
-  const [editForm, setEditForm] = useState<{ name: string; phone: string; email: string; status: "active" | "inactive"; address: string }>({ name: "", phone: "", email: "", status: "active", address: "" });
+  const [editForm, setEditForm] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    status: "active" as "active" | "inactive",
+    address: "",
+  });
 
-  const filteredOutlets = outlets.filter((outlet) =>
+  const filteredOutlets = outlets.filter((outlet: any) =>
     Object.values(outlet).some((value) =>
-      value.toString().toLowerCase().includes(searchQuery.toLowerCase())
+      String(value).toLowerCase().includes(searchQuery.toLowerCase())
     )
   );
 
@@ -53,24 +45,35 @@ const OutletsList = () => {
     });
   };
 
-  const handleSaveEdit = () => {
-    if (editingOutlet) {
-      updateOutlet(editingOutlet.id, editForm);
+  const handleSaveEdit = async () => {
+    if (!editingOutlet) return;
+    const result = await update(editingOutlet.id, editForm);
+    if (result.success) {
       toast({ title: "Success", description: "Factory updated successfully" });
       setEditingOutlet(null);
     }
   };
 
-  const handleDelete = (id: string) => {
-    deleteOutlet(id);
-    toast({ title: "Success", description: "Factory deleted successfully" });
+  const handleDelete = async (id: string) => {
+    const result = await remove(id);
+    if (result.success) {
+      toast({ title: "Success", description: "Factory deleted successfully" });
+    }
   };
 
   const handleExport = () => {
     const csv = [
-      ["Name", "Phone", "Email", "Status", "Address", "Created At"],
-      ...filteredOutlets.map(o => [o.name, o.phone, o.email, o.status, o.address, o.createdAt])
-    ].map(row => row.join(",")).join("\n");
+      ["Name", "Phone", "Email", "Status", "Address"],
+      ...filteredOutlets.map((o: any) => [
+        o.name,
+        o.phone,
+        o.email,
+        o.status,
+        o.address,
+      ]),
+    ]
+      .map((row) => row.join(","))
+      .join("\n");
 
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -100,7 +103,7 @@ const OutletsList = () => {
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
           <CardTitle>All Factories ({filteredOutlets.length})</CardTitle>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search factories..."
               value={searchQuery}
@@ -123,8 +126,14 @@ const OutletsList = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredOutlets.length > 0 ? (
-                  filteredOutlets.map((outlet) => (
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8">
+                      Loading...
+                    </TableCell>
+                  </TableRow>
+                ) : filteredOutlets.length > 0 ? (
+                  filteredOutlets.map((outlet: any) => (
                     <TableRow key={outlet.id}>
                       <TableCell className="font-medium">{outlet.name}</TableCell>
                       <TableCell>{outlet.phone}</TableCell>
@@ -150,12 +159,14 @@ const OutletsList = () => {
                               <AlertDialogHeader>
                                 <AlertDialogTitle>Delete Factory</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  Are you sure you want to delete "{outlet.name}"? This action cannot be undone.
+                                  Are you sure you want to delete "{outlet.name}"?
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleDelete(outlet.id)}>Delete</AlertDialogAction>
+                                <AlertDialogAction onClick={() => handleDelete(outlet.id)}>
+                                  Delete
+                                </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>
@@ -165,7 +176,7 @@ const OutletsList = () => {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                       No factories found
                     </TableCell>
                   </TableRow>
@@ -197,7 +208,9 @@ const OutletsList = () => {
             <div>
               <Label>Status</Label>
               <Select value={editForm.status} onValueChange={(v: "active" | "inactive") => setEditForm({ ...editForm, status: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="active">Active</SelectItem>
                   <SelectItem value="inactive">Inactive</SelectItem>
@@ -208,7 +221,9 @@ const OutletsList = () => {
               <Label>Address</Label>
               <Input value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
             </div>
-            <Button onClick={handleSaveEdit} className="w-full">Save Changes</Button>
+            <Button onClick={handleSaveEdit} className="w-full">
+              Save Changes
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

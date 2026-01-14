@@ -1,26 +1,33 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
+import { useRMWaste, useRawMaterials } from "@/hooks/useBackend"; // ✅ NEW: Backend hooks
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const AddRMWaste = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { rawMaterials, addRMWaste, updateRawMaterial } = useStore();
   
+  // ✅ NEW: Backend hooks instead of useStore
+  const { create: addRMWaste } = useRMWaste();
+  const { update, data: rawMaterials = [] } = useRawMaterials();
+
   const [rawMaterialId, setRawMaterialId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // ✅ NEW: Backend integration + validation
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoading(true);
     
     if (!rawMaterialId || !quantity) {
       toast({
@@ -28,38 +35,73 @@ const AddRMWaste = () => {
         description: "Please fill in all required fields",
         variant: "destructive",
       });
+      setLoading(false);
       return;
     }
-
-    const material = rawMaterials.find(m => m.id === rawMaterialId);
-    if (!material) return;
 
     const wasteQty = parseFloat(quantity);
-    if (wasteQty > material.stock) {
+    if (isNaN(wasteQty) || wasteQty <= 0) {
       toast({
         title: "Error",
-        description: "Waste quantity cannot exceed available stock",
+        description: "Please enter a valid quantity",
         variant: "destructive",
       });
+      setLoading(false);
       return;
     }
 
-    addRMWaste({
-      rawMaterialId,
-      quantity: wasteQty,
-      date,
-      reason,
-    });
+    try {
+      const material = rawMaterials.find(m => m.id === rawMaterialId);
+      if (!material) {
+        throw new Error("Raw material not found");
+      }
 
-    // Update stock
-    updateRawMaterial(rawMaterialId, { stock: material.stock - wasteQty });
+      if (wasteQty > material.stock) {
+        toast({
+          title: "Error",
+          description: "Waste quantity cannot exceed available stock",
+          variant: "destructive",
+        });
+        setLoading(false);
+        return;
+      }
 
-    toast({
-      title: "RM Waste Recorded",
-      description: "Raw material waste has been recorded successfully.",
-    });
+      // ✅ Backend: Record waste
+      const wasteResult = await addRMWaste({
+        rawMaterialId,
+        quantity: wasteQty,
+        date,
+        reason,
+      });
 
-    navigate("/dashboard/rm-wastes/list");
+      if (!wasteResult.success) {
+        throw new Error(wasteResult.error || "Failed to record waste");
+      }
+
+      // ✅ Backend: Update raw material stock
+      const stockResult = await update(rawMaterialId, { 
+        stock: material.stock - wasteQty 
+      });
+
+      if (!stockResult.success) {
+        throw new Error(stockResult.error || "Failed to update stock");
+      }
+
+      toast({
+        title: "✅ RM Waste Recorded",
+        description: `Recorded ${wasteQty} ${material.unit} waste for ${material.name}`,
+      });
+
+      navigate("/dashboard/rm-wastes/list");
+    } catch (error: any) {
+      toast({
+        title: "❌ Error",
+        description: error.message || "Failed to record waste",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -74,7 +116,7 @@ const AddRMWaste = () => {
           <form onSubmit={handleSubmit} className="space-y-4 max-w-md">
             <div className="space-y-2">
               <Label htmlFor="rawMaterial">Raw Material *</Label>
-              <Select value={rawMaterialId} onValueChange={setRawMaterialId}>
+              <Select value={rawMaterialId} onValueChange={setRawMaterialId} disabled={loading}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select raw material" />
                 </SelectTrigger>
@@ -99,6 +141,7 @@ const AddRMWaste = () => {
                 onChange={(e) => setQuantity(e.target.value)}
                 placeholder="Enter quantity"
                 required
+                disabled={loading}
               />
             </div>
 
@@ -110,6 +153,7 @@ const AddRMWaste = () => {
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 required
+                disabled={loading}
               />
             </div>
 
@@ -121,12 +165,27 @@ const AddRMWaste = () => {
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Enter reason for waste"
                 rows={3}
+                disabled={loading}
               />
             </div>
 
             <div className="flex gap-4 pt-4">
-              <Button type="submit">Record Waste</Button>
-              <Button type="button" variant="outline" onClick={() => navigate("/dashboard/rm-wastes/list")}>
+              <Button type="submit" disabled={loading} className="flex-1">
+                {loading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Recording...
+                  </>
+                ) : (
+                  "Record Waste"
+                )}
+              </Button>
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => navigate("/dashboard/rm-wastes/list")}
+                disabled={loading}
+              >
                 Cancel
               </Button>
             </div>

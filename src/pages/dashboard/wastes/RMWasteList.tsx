@@ -1,43 +1,46 @@
-﻿import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+﻿import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { Plus, Search, Download } from "lucide-react";
+import { useRMWastes, useRawMaterials } from "@/hooks/useBackend";
+import { Download, Plus, Search } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const RMWasteList = () => {
   const navigate = useNavigate();
-  const { rmWastes, rawMaterials } = useStore();
+  const { data: rmWastes = [] } = useRMWastes();
+  const { data: rawMaterials = [] } = useRawMaterials();
   const [searchTerm, setSearchTerm] = useState("");
 
   const getRawMaterialName = (id: string) => {
-    const material = rawMaterials.find(m => m.id === id);
+    const material = rawMaterials.find((m: any) => m.id === id);
     return material?.name || "Unknown";
   };
 
   const getRawMaterialUnit = (id: string) => {
-    const material = rawMaterials.find(m => m.id === id);
+    const material = rawMaterials.find((m: any) => m.id === id);
     return material?.unit || "";
   };
 
-  const filteredWastes = rmWastes.filter(waste => {
-    const materialName = getRawMaterialName(waste.rawMaterialId);
-    return materialName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-           waste.reason.toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredWastes = rmWastes.filter((w: any) => {
+    const materialName = getRawMaterialName(w.rawMaterialId);
+    return (
+      materialName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      w.reason?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
   });
 
   const exportToCSV = () => {
     const headers = ["Date", "Raw Material", "Quantity", "Unit", "Reason"];
-    const rows = rmWastes.map(w => [
+    const rows = rmWastes.map((w: any) => [
       w.date,
       getRawMaterialName(w.rawMaterialId),
       w.quantity,
       getRawMaterialUnit(w.rawMaterialId),
-      w.reason
+      w.reason || ""
     ]);
-    const csv = [headers, ...rows].map(row => row.join(",")).join("\n");
+    const csv = [headers, ...rows].map(r => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -46,10 +49,10 @@ const RMWasteList = () => {
     a.click();
   };
 
-  const totalWasteValue = rmWastes.reduce((sum, waste) => {
-    const material = rawMaterials.find(m => m.id === waste.rawMaterialId);
-    return sum + (waste.quantity * (material?.price || 0));
-  }, 0);
+  const totalWasteValue = rmWastes.reduce((sum: number, w: any) => {
+  const material = rawMaterials.find((m: any) => m.id === w.rawMaterialId) as any;
+  return sum + w.quantity * (material?.price ?? 0);
+}, 0);
 
   return (
     <div className="space-y-6">
@@ -74,7 +77,9 @@ const RMWasteList = () => {
         </Card>
         <Card>
           <CardContent className="pt-6">
-            <div className="text-2xl font-bold text-destructive">₹{totalWasteValue.toFixed(2)}</div>
+            <div className="text-2xl font-bold text-destructive">
+              ₹{totalWasteValue.toFixed(2)}
+            </div>
             <p className="text-sm text-muted-foreground">Total Waste Value</p>
           </CardContent>
         </Card>
@@ -104,20 +109,32 @@ const RMWasteList = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredWastes.map((waste) => {
-                const material = rawMaterials.find(m => m.id === waste.rawMaterialId);
-                return (
-                  <TableRow key={waste.id}>
-                    <TableCell>{waste.date}</TableCell>
-                    <TableCell className="font-medium">{getRawMaterialName(waste.rawMaterialId)}</TableCell>
-                    <TableCell>{waste.quantity} {getRawMaterialUnit(waste.rawMaterialId)}</TableCell>
-                    <TableCell className="text-destructive">
-                      ₹{(waste.quantity * (material?.price || 0)).toFixed(2)}
-                    </TableCell>
-                    <TableCell>{waste.reason || "-"}</TableCell>
-                  </TableRow>
-                );
-              })}
+              {filteredWastes.map((w: any) => {
+  const material = rawMaterials.find(
+    (m: any) => m.id === w.rawMaterialId
+  );
+
+  return (
+    <TableRow key={w.id}>
+      <TableCell>{w.date}</TableCell>
+
+      <TableCell className="font-medium">
+        {getRawMaterialName(w.rawMaterialId)}
+      </TableCell>
+
+      <TableCell>
+        {w.quantity} {getRawMaterialUnit(w.rawMaterialId)}
+      </TableCell>
+
+      <TableCell className="text-destructive">
+        ₹{(w.quantity * (material?.price ?? 0)).toFixed(2)}
+      </TableCell>
+
+      <TableCell>{w.reason || "-"}</TableCell>
+    </TableRow>
+  );
+})}
+
               {filteredWastes.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-muted-foreground">

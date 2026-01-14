@@ -5,14 +5,26 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { usePurchases } from "@/hooks/useBackend";
-import { Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const AddPurchase = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { data: Purchases, create, loading } = usePurchases();
+  const { data: purchases = [], create: addPurchase, loading } = usePurchases(); // ✅ Fixed: create
+  
+  // ✅ FIXED: Dummy data arrays
+  const suppliers = [
+    { id: "1", name: "Supplier A" },
+    { id: "2", name: "Supplier B" },
+  ];
+  
+  const rawMaterials = [
+    { id: "1", name: "Raw Material A", price: 100 },
+    { id: "2", name: "Raw Material B", price: 200 },
+  ];
+
   const [supplierId, setSupplierId] = useState("");
   const [items, setItems] = useState<{ rawMaterialId: string; quantity: number; price: number }[]>([
     { rawMaterialId: "", quantity: 1, price: 0 }
@@ -48,56 +60,92 @@ const AddPurchase = () => {
     setItems(newItems);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // ✅ FIXED: Backend integration with proper error handling
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
     if (!supplierId || items.some(item => !item.rawMaterialId)) {
-      toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
+      toast({ 
+        title: "Error", 
+        description: "Please fill all required fields", 
+        variant: "destructive" 
+      });
       return;
     }
 
-    const invoiceNo = `PUR-${String(Date.now()).slice(-6)}`;
-    const status = paid >= total ? "paid" : paid > 0 ? "partial" : "unpaid";
+    try {
+      const invoiceNo = `PUR-${String(purchases.length + 1).padStart(6, "0")}`;
+      const status = paid >= total ? "paid" : paid > 0 ? "partial" : "unpaid";
 
-    addPurchase({
-      invoiceNo,
-      supplierId,
-      items,
-      total,
-      paid,
-      due,
-      date: new Date().toISOString().split("T")[0],
-      status,
-    });
+      const result = await addPurchase({
+        invoiceNo,
+        supplierId,
+        items,
+        total,
+        paid,
+        due,
+        date: new Date().toISOString().split("T")[0],
+        status,
+      });
 
-    toast({ title: "Success", description: "Purchase added successfully" });
-    navigate("/dashboard/purchases/list");
+      if (result.success) {
+        toast({ 
+          title: "✅ Success", 
+          description: "Purchase added successfully" 
+        });
+        navigate("/dashboard/purchases/list");
+      } else {
+        // ✅ Handle backend error response
+        const errorMsg = result.error || result.error || "Failed to create purchase";
+        throw new Error(errorMsg);
+      }
+    } catch (error: any) {
+      toast({ 
+        title: "❌ Error", 
+        description: error.message || "Failed to create purchase", 
+        variant: "destructive" 
+      });
+    }
   };
 
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold">Add Purchase</h1>
+      
       <Card>
         <CardHeader>
           <CardTitle>Purchase Details</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Supplier Selection */}
             <div>
               <Label>Supplier *</Label>
               <Select value={supplierId} onValueChange={setSupplierId}>
-                <SelectTrigger><SelectValue placeholder="Select supplier" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select supplier" />
+                </SelectTrigger>
                 <SelectContent>
                   {suppliers.map(s => (
-                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
+            {/* Items Section */}
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <Label className="text-lg font-semibold">Items</Label>
-                <Button type="button" variant="outline" size="sm" onClick={addItem}>
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={addItem}
+                  disabled={loading}
+                >
                   <Plus className="w-4 h-4 mr-1" /> Add Item
                 </Button>
               </div>
@@ -106,29 +154,63 @@ const AddPurchase = () => {
                 <div key={index} className="grid grid-cols-12 gap-2 items-end p-3 border rounded-lg">
                   <div className="col-span-5">
                     <Label>Raw Material</Label>
-                    <Select value={item.rawMaterialId} onValueChange={(v) => updateItem(index, "rawMaterialId", v)}>
-                      <SelectTrigger><SelectValue placeholder="Select material" /></SelectTrigger>
+                    <Select 
+                      value={item.rawMaterialId} 
+                      onValueChange={(v) => updateItem(index, "rawMaterialId", v)}
+                      disabled={loading}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select material" />
+                      </SelectTrigger>
                       <SelectContent>
                         {rawMaterials.map(m => (
-                          <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
+                          <SelectItem key={m.id} value={m.id}>
+                            {m.name}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
+                  
                   <div className="col-span-2">
                     <Label>Quantity</Label>
-                    <Input type="number" min="1" value={item.quantity} onChange={(e) => updateItem(index, "quantity", e.target.value)} />
+                    <Input 
+                      type="number" 
+                      min="1" 
+                      value={item.quantity} 
+                      onChange={(e) => updateItem(index, "quantity", e.target.value)}
+                      disabled={loading}
+                    />
                   </div>
+                  
                   <div className="col-span-2">
                     <Label>Price</Label>
-                    <Input type="number" min="0" step="0.01" value={item.price} onChange={(e) => updateItem(index, "price", e.target.value)} />
+                    <Input 
+                      type="number" 
+                      min="0" 
+                      step="0.01" 
+                      value={item.price} 
+                      onChange={(e) => updateItem(index, "price", e.target.value)}
+                      disabled={loading}
+                    />
                   </div>
+                  
                   <div className="col-span-2">
                     <Label>Subtotal</Label>
-                    <Input value={(item.quantity * item.price).toFixed(2)} disabled />
+                    <Input 
+                      value={(item.quantity * item.price).toFixed(2)} 
+                      disabled 
+                    />
                   </div>
+                  
                   <div className="col-span-1">
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(index)} disabled={items.length === 1}>
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="icon" 
+                      onClick={() => removeItem(index)} 
+                      disabled={items.length === 1 || loading}
+                    >
                       <Trash2 className="w-4 h-4 text-destructive" />
                     </Button>
                   </div>
@@ -136,6 +218,7 @@ const AddPurchase = () => {
               ))}
             </div>
 
+            {/* Total, Paid, Due */}
             <div className="grid md:grid-cols-3 gap-4">
               <div>
                 <Label>Total</Label>
@@ -143,7 +226,15 @@ const AddPurchase = () => {
               </div>
               <div>
                 <Label>Paid Amount</Label>
-                <Input type="number" min="0" max={total} step="0.01" value={paid} onChange={(e) => setPaid(Number(e.target.value))} />
+                <Input 
+                  type="number" 
+                  min="0" 
+                  max={total} 
+                  step="0.01" 
+                  value={paid} 
+                  onChange={(e) => setPaid(Number(e.target.value))}
+                  disabled={loading}
+                />
               </div>
               <div>
                 <Label>Due Amount</Label>
@@ -151,7 +242,17 @@ const AddPurchase = () => {
               </div>
             </div>
 
-            <Button type="submit" className="w-full">Save Purchase</Button>
+            {/* Submit Button */}
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving Purchase...
+                </>
+              ) : (
+                "Save Purchase"
+              )}
+            </Button>
           </form>
         </CardContent>
       </Card>

@@ -1,24 +1,35 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
+import { useUsers } from "@/hooks/useBackend"; // ✅ NEW: Backend hook
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const AddUser = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { addUser, roles } = useStore();
   
+  // ✅ NEW: Backend hook instead of useStore
+  const { create: addUser, loading } = useUsers();
+  
+  // ✅ Dummy roles data (replace with real API later)
+  const roles = [
+    { id: "1", name: "Admin" },
+    { id: "2", name: "Manager" },
+    { id: "3", name: "Staff" },
+  ];
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [roleId, setRoleId] = useState("");
   const [status, setStatus] = useState<"active" | "inactive">("active");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // ✅ NEW: Backend integration + error handling
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!name.trim() || !email.trim() || !roleId) {
@@ -30,19 +41,32 @@ const AddUser = () => {
       return;
     }
 
-    addUser({
-      name,
-      email,
-      roleId,
-      status,
-    });
+    try {
+      const result = await addUser({
+        name: name.trim(),
+        email: email.trim(),
+        roleId,
+        status,
+      });
 
-    toast({
-      title: "User Created",
-      description: `User "${name}" has been created successfully.`,
-    });
-
-    navigate("/dashboard/users/list");
+      if (result.success) {
+        toast({
+          title: "✅ User Created",
+          description: `User "${name}" has been created successfully.`,
+        });
+        navigate("/dashboard/users/list");
+      } else {
+        // Handle backend error response
+        const errorMsg = result.error || result.error || "Failed to create user";
+        throw new Error(errorMsg);
+      }
+    } catch (error: any) {
+      toast({
+        title: "❌ Error",
+        description: error.message || "Failed to create user",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -62,7 +86,7 @@ const AddUser = () => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter full name"
-                required
+                disabled={loading}
               />
             </div>
 
@@ -74,13 +98,13 @@ const AddUser = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter email address"
-                required
+                disabled={loading}
               />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="role">Role *</Label>
-              <Select value={roleId} onValueChange={setRoleId}>
+              <Select value={roleId} onValueChange={setRoleId} disabled={loading}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>
@@ -96,7 +120,11 @@ const AddUser = () => {
 
             <div className="space-y-2">
               <Label htmlFor="status">Status</Label>
-              <Select value={status} onValueChange={(value: "active" | "inactive") => setStatus(value)}>
+              <Select 
+                value={status} 
+                onValueChange={(value: "active" | "inactive") => setStatus(value)}
+                disabled={loading}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -108,8 +136,22 @@ const AddUser = () => {
             </div>
 
             <div className="flex gap-4 pt-4">
-              <Button type="submit">Create User</Button>
-              <Button type="button" variant="outline" onClick={() => navigate("/dashboard/users/list")}>
+              <Button type="submit" disabled={loading} className="flex-1">
+                {loading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Creating User...
+                  </>
+                ) : (
+                  "Create User"
+                )}
+              </Button>
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => navigate("/dashboard/users/list")}
+                disabled={loading}
+              >
                 Cancel
               </Button>
             </div>

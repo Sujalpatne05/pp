@@ -1,15 +1,17 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useProduction } from "@/hooks/useBackend";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
+
+// ** IMPORTANT: useBackend hook import
+import { useProduction } from "@/hooks/useBackend";
 
 const productionSchema = z.object({
   productId: z.string().min(1, "Please select a product"),
@@ -25,7 +27,20 @@ type ProductionFormData = z.infer<typeof productionSchema>;
 const AddProduction = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
- const { data:Production , create, loading } = useProduction();
+
+  // ** Use backend hook here instead of useStore
+  const {
+    data: productions,
+    create: addProduction,
+    loading,
+  } = useProduction();
+
+  // products and productionStages should come from backend hook or another backend call
+  // Assuming your useProduction hook also returns these or you have to fetch separately
+  // For demo, we assume the hook returns products and productionStages (modify as per actual)
+  // If not, import and fetch them separately or pass them as props
+  const products = []; // TODO: Replace with real product data from backend
+  const productionStages = []; // TODO: Replace with real production stages from backend
 
   const form = useForm<ProductionFormData>({
     resolver: zodResolver(productionSchema),
@@ -39,7 +54,7 @@ const AddProduction = () => {
     },
   });
 
-  const handleSubmit = (data: ProductionFormData) => {
+  const handleSubmit = async (data: ProductionFormData) => {
     const product = products.find((p) => p.id === data.productId);
     if (!product) {
       toast({
@@ -52,8 +67,8 @@ const AddProduction = () => {
 
     try {
       const referenceNo = `PRD-${String(productions.length + 1).padStart(3, "0")}`;
-      
-      addProduction({
+
+      const result = await addProduction({
         referenceNo,
         productId: data.productId,
         quantity: data.quantity,
@@ -64,11 +79,15 @@ const AddProduction = () => {
         notes: data.notes || "",
       });
 
-      toast({
-        title: "Success",
-        description: "Production created successfully",
-      });
-      navigate("/dashboard/production/list");
+      if (result.success) {
+        toast({
+          title: "Success",
+          description: "Production created successfully",
+        });
+        navigate("/dashboard/production/list");
+      } else {
+        throw new Error(result.error|| "Failed to create production");
+      }
     } catch (error) {
       toast({
         title: "Error",
@@ -88,10 +107,7 @@ const AddProduction = () => {
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(handleSubmit)}
-              className="space-y-6"
-            >
+            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <FormField
                   control={form.control}
@@ -99,10 +115,7 @@ const AddProduction = () => {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Product</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select a product" />
@@ -132,9 +145,7 @@ const AddProduction = () => {
                           type="number"
                           placeholder="Enter quantity"
                           {...field}
-                          onChange={(e) =>
-                            field.onChange(parseFloat(e.target.value))
-                          }
+                          onChange={(e) => field.onChange(parseFloat(e.target.value))}
                         />
                       </FormControl>
                       <FormMessage />
@@ -176,22 +187,20 @@ const AddProduction = () => {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Production Stage</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select a stage" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {productionStages.map((stage) => (
-                            <SelectItem key={stage.id} value={stage.name}>
-                              {stage.name}
-                            </SelectItem>
-                          ))}
-                          {productionStages.length === 0 && (
+                          {productionStages.length > 0 ? (
+                            productionStages.map((stage) => (
+                              <SelectItem key={stage.id} value={stage.name}>
+                                {stage.name}
+                              </SelectItem>
+                            ))
+                          ) : (
                             <>
                               <SelectItem value="Raw Material Preparation">
                                 Raw Material Preparation
@@ -216,10 +225,7 @@ const AddProduction = () => {
                   <FormItem>
                     <FormLabel>Notes (Optional)</FormLabel>
                     <FormControl>
-                      <Textarea
-                        placeholder="Enter production notes or instructions"
-                        {...field}
-                      />
+                      <Textarea placeholder="Enter production notes or instructions" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -227,7 +233,9 @@ const AddProduction = () => {
               />
 
               <div className="flex gap-4">
-                <Button type="submit">Start Production</Button>
+                <Button type="submit" disabled={loading}>
+                  {loading ? "Submitting..." : "Start Production"}
+                </Button>
                 <Button
                   type="button"
                   variant="outline"

@@ -1,36 +1,42 @@
-﻿import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+﻿import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
-import { Plus, Search, Eye, Download, Send } from "lucide-react";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import { useCustomers, useProducts, useQuotations } from "@/hooks/useBackend";
+import { Download, Eye, Plus, Search, Send } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const QuotationList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { quotations, customers, products, updateQuotation } = useStore();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedQuotation, setSelectedQuotation] = useState<typeof quotations[0] | null>(null);
 
-  const filteredQuotations = quotations.filter(quotation => {
-    const customer = customers.find(c => c.id === quotation.customerId);
-    return quotation.quotationNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-           customer?.name.toLowerCase().includes(searchTerm.toLowerCase());
+  const { data: quotations = [], update } = useQuotations();
+  const { data: customers = [] } = useCustomers();
+  const { data: products = [] } = useProducts();
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedQuotation, setSelectedQuotation] = useState<any>(null);
+
+  const filteredQuotations = quotations.filter((q: any) => {
+    const customer = customers.find((c: any) => c.id === q.customerId);
+    return (
+      q.quotationNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      customer?.name.toLowerCase().includes(searchTerm.toLowerCase())
+    );
   });
 
   const getCustomerName = (customerId: string) => {
-    const customer = customers.find(c => c.id === customerId);
+    const customer = customers.find((c: any) => c.id === customerId);
     return customer?.name || "Unknown";
   };
 
   const getProductName = (productId: string) => {
-    const product = products.find(p => p.id === productId);
+    const product = products.find((p: any) => p.id === productId);
     return product?.name || "Unknown";
   };
 
@@ -44,25 +50,27 @@ const QuotationList = () => {
     return <Badge className={colors[status]}>{status}</Badge>;
   };
 
-  const handleStatusChange = (id: string, status: string) => {
-    updateQuotation(id, { status: status as "draft" | "sent" | "accepted" | "rejected" });
-    toast({
-      title: "Status Updated",
-      description: `Quotation status changed to ${status}`,
-    });
+  const handleStatusChange = async (id: string, status: string) => {
+    const result = await update(id, { status });
+    if (result.success) {
+      toast({
+        title: "Status Updated",
+        description: `Quotation status changed to ${status}`,
+      });
+    }
   };
 
   const exportToCSV = () => {
     const headers = ["Quotation No", "Customer", "Total", "Valid Until", "Status", "Created At"];
-    const rows = quotations.map(q => [
+    const rows = quotations.map((q: any) => [
       q.quotationNo,
       getCustomerName(q.customerId),
       q.total.toFixed(2),
       q.validUntil,
       q.status,
-      q.createdAt
+      q.createdAt,
     ]);
-    const csv = [headers, ...rows].map(row => row.join(",")).join("\n");
+    const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -112,34 +120,30 @@ const QuotationList = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredQuotations.map((quotation) => (
-                <TableRow key={quotation.id}>
-                  <TableCell className="font-medium">{quotation.quotationNo}</TableCell>
-                  <TableCell>{getCustomerName(quotation.customerId)}</TableCell>
-                  <TableCell>₹{quotation.total.toFixed(2)}</TableCell>
-                  <TableCell>{quotation.validUntil}</TableCell>
-                  <TableCell>{getStatusBadge(quotation.status)}</TableCell>
+              {filteredQuotations.map((q: any) => (
+                <TableRow key={q.id}>
+                  <TableCell className="font-medium">{q.quotationNo}</TableCell>
+                  <TableCell>{getCustomerName(q.customerId)}</TableCell>
+                  <TableCell>₹{q.total.toFixed(2)}</TableCell>
+                  <TableCell>{q.validUntil}</TableCell>
+                  <TableCell>{getStatusBadge(q.status)}</TableCell>
                   <TableCell>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setSelectedQuotation(quotation)}
-                      >
+                    <div className="flex gap-2 items-center">
+                      <Button variant="ghost" size="icon" onClick={() => setSelectedQuotation(q)}>
                         <Eye className="h-4 w-4" />
                       </Button>
-                      {quotation.status === "draft" && (
+                      {q.status === "draft" && (
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleStatusChange(quotation.id, "sent")}
+                          onClick={() => handleStatusChange(q.id, "sent")}
                         >
                           <Send className="h-4 w-4" />
                         </Button>
                       )}
                       <Select
-                        value={quotation.status}
-                        onValueChange={(value) => handleStatusChange(quotation.id, value)}
+                        value={q.status}
+                        onValueChange={(v) => handleStatusChange(q.id, v)}
                       >
                         <SelectTrigger className="w-[120px]">
                           <SelectValue />
@@ -170,14 +174,19 @@ const QuotationList = () => {
       <Dialog open={!!selectedQuotation} onOpenChange={() => setSelectedQuotation(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Quotation Details - {selectedQuotation?.quotationNo}</DialogTitle>
+            <DialogTitle>
+              Quotation Details - {selectedQuotation?.quotationNo}
+            </DialogTitle>
           </DialogHeader>
+
           {selectedQuotation && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-sm text-muted-foreground">Customer</p>
-                  <p className="font-medium">{getCustomerName(selectedQuotation.customerId)}</p>
+                  <p className="font-medium">
+                    {getCustomerName(selectedQuotation.customerId)}
+                  </p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Valid Until</p>
@@ -192,6 +201,7 @@ const QuotationList = () => {
                   <p className="font-medium">{selectedQuotation.createdAt}</p>
                 </div>
               </div>
+
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -202,16 +212,19 @@ const QuotationList = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {selectedQuotation.items.map((item, index) => (
-                    <TableRow key={index}>
+                  {selectedQuotation.items.map((item: any, i: number) => (
+                    <TableRow key={i}>
                       <TableCell>{getProductName(item.productId)}</TableCell>
                       <TableCell>{item.quantity}</TableCell>
                       <TableCell>₹{item.price.toFixed(2)}</TableCell>
-                      <TableCell>₹{(item.quantity * item.price).toFixed(2)}</TableCell>
+                      <TableCell>
+                        ₹{(item.quantity * item.price).toFixed(2)}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
+
               <div className="text-right text-xl font-bold">
                 Total: ₹{selectedQuotation.total.toFixed(2)}
               </div>

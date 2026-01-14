@@ -1,18 +1,29 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { useAttendance } from "@/hooks/useBackend"; // ✅ NEW: Backend hook
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const AddAttendance = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { employees, addAttendance } = useStore();
+  
+  // ✅ NEW: Backend hook instead of useStore
+  const { create: addAttendance, loading } = useAttendance();
+  
+  // ✅ Dummy employees data (replace with real API later)
+  const employees = [
+    { id: "1", name: "John Doe", status: "active" },
+    { id: "2", name: "Jane Smith", status: "active" },
+    { id: "3", name: "Mike Johnson", status: "active" },
+  ];
+
   const [form, setForm] = useState({
     employeeId: "",
     date: new Date().toISOString().split("T")[0],
@@ -22,31 +33,56 @@ const AddAttendance = () => {
     note: ""
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // ✅ NEW: Backend integration + error handling
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
     if (!form.employeeId) {
-      toast({ title: "Error", description: "Please select an employee", variant: "destructive" });
+      toast({ 
+        title: "Error", 
+        description: "Please select an employee", 
+        variant: "destructive" 
+      });
       return;
     }
 
-    const employee = employees.find(e => e.id === form.employeeId);
-    addAttendance({
-      employeeId: form.employeeId,
-      employeeName: employee?.name || "",
-      date: form.date,
-      inTime: form.inTime,
-      outTime: form.outTime,
-      status: form.status,
-      note: form.note,
-    });
+    try {
+      const employee = employees.find(e => e.id === form.employeeId);
+      
+      const result = await addAttendance({
+        employeeId: form.employeeId,
+        employeeName: employee?.name || "",
+        date: form.date,
+        inTime: form.inTime,
+        outTime: form.outTime,
+        status: form.status,
+        note: form.note,
+      });
 
-    toast({ title: "Success", description: "Attendance recorded successfully" });
-    navigate("/dashboard/attendance/list");
+      if (result.success) {
+        toast({ 
+          title: "✅ Success", 
+          description: "Attendance recorded successfully" 
+        });
+        navigate("/dashboard/attendance/list");
+      } else {
+        // Handle backend error response
+        const errorMsg = result.error || result.error || "Failed to record attendance";
+        throw new Error(errorMsg);
+      }
+    } catch (error: any) {
+      toast({ 
+        title: "❌ Error", 
+        description: error.message || "Failed to record attendance", 
+        variant: "destructive" 
+      });
+    }
   };
 
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold">Add Attendance</h1>
+      
       <Card>
         <CardHeader>
           <CardTitle>Attendance Details</CardTitle>
@@ -56,33 +92,68 @@ const AddAttendance = () => {
             <div className="grid md:grid-cols-2 gap-4">
               <div>
                 <Label>Employee *</Label>
-                <Select value={form.employeeId} onValueChange={(v) => setForm({ ...form, employeeId: v })}>
-                  <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
+                <Select 
+                  value={form.employeeId} 
+                  onValueChange={(v) => setForm({ ...form, employeeId: v })}
+                  disabled={loading}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select employee" />
+                  </SelectTrigger>
                   <SelectContent>
-                    {employees.filter(e => e.status === "active").map(e => (
-                      <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>
+                    {employees
+                      .filter(e => e.status === "active")
+                      .map(e => (
+                      <SelectItem key={e.id} value={e.id}>
+                        {e.name}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
+              
               <div>
                 <Label>Date</Label>
-                <Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+                <Input 
+                  type="date" 
+                  value={form.date} 
+                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  disabled={loading}
+                />
               </div>
             </div>
+            
             <div className="grid md:grid-cols-3 gap-4">
               <div>
                 <Label>In Time</Label>
-                <Input type="time" value={form.inTime} onChange={(e) => setForm({ ...form, inTime: e.target.value })} />
+                <Input 
+                  type="time" 
+                  value={form.inTime} 
+                  onChange={(e) => setForm({ ...form, inTime: e.target.value })}
+                  disabled={loading}
+                />
               </div>
+              
               <div>
                 <Label>Out Time</Label>
-                <Input type="time" value={form.outTime} onChange={(e) => setForm({ ...form, outTime: e.target.value })} />
+                <Input 
+                  type="time" 
+                  value={form.outTime} 
+                  onChange={(e) => setForm({ ...form, outTime: e.target.value })}
+                  disabled={loading}
+                />
               </div>
+              
               <div>
                 <Label>Status</Label>
-                <Select value={form.status} onValueChange={(v: "present" | "absent" | "late" | "half-day") => setForm({ ...form, status: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Select 
+                  value={form.status} 
+                  onValueChange={(v: "present" | "absent" | "late" | "half-day") => setForm({ ...form, status: v })}
+                  disabled={loading}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="present">Present</SelectItem>
                     <SelectItem value="absent">Absent</SelectItem>
@@ -92,11 +163,27 @@ const AddAttendance = () => {
                 </Select>
               </div>
             </div>
+            
             <div>
               <Label>Note</Label>
-              <Textarea value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Additional notes" />
+              <Textarea 
+                value={form.note} 
+                onChange={(e) => setForm({ ...form, note: e.target.value })}
+                placeholder="Additional notes"
+                disabled={loading}
+              />
             </div>
-            <Button type="submit" className="w-full">Save Attendance</Button>
+            
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving Attendance...
+                </>
+              ) : (
+                "Save Attendance"
+              )}
+            </Button>
           </form>
         </CardContent>
       </Card>

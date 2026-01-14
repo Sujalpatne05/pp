@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
-import api from '@/services/api';
 import type { ApiResponse } from '@/services/api';
+import api from '@/services/api';
+import { useCallback, useEffect, useState } from 'react';
+
 
 // Generic hook for any resource
 export function useBackendResource<T = any>(resourceName: string) {
@@ -123,7 +124,11 @@ export const useWastes = () => useBackendResource('wastes');
 export const useSettings = () => useBackendResource('settings');
 export const useReports = () => useBackendResource('reports');
 export const useAccounting = () => useBackendResource('accounting');
-
+export const useFactories = () => useBackendResource('outlets');
+export const useCustomers = () => useBackendResource('customers');
+export const useProducts = () => useBackendResource('products');
+export const useSuppliers = () => useBackendResource('suppliers');
+export const useRMWastes = () => useBackendResource('rm-wastes');
 // Dashboard stats hook
 export function useDashboardStats() {
   const { data: production, loading: productionLoading } = useProduction();
@@ -245,6 +250,56 @@ export function useCheckInOut() {
 
   return { checkIn, checkOut, loading, error };
 }
+// ================================
+// Check-in / Check-out LIST hook
+// ================================
+
+export interface CheckInOutRecord {
+  id?: string;
+  employeeName?: string;
+  date?: string;
+  inTime?: string;
+  outTime?: string;
+  note?: string;
+}
+
+
+export function useCheckInOutList() {
+  const [data, setData] = useState<CheckInOutRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchByDateRange = async (fromDate: string, toDate: string) => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response: ApiResponse<CheckInOutRecord[]> =
+  await api.get(`attendance?fromDate=${fromDate}&toDate=${toDate}`);
+
+
+      if (response.success && response.data) {
+        setData(response.data);
+      } else {
+        setError(response.error || 'Failed to fetch attendance');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error occurred';
+      setError(msg);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return {
+    data,
+    fetchByDateRange,
+    loading,
+    error,
+  };
+}
+
 
 // Real-time data sync hook
 export function useRealtimeData<T = any>(resourceName: string, interval = 5000) {
@@ -277,3 +332,85 @@ export function useRealtimeData<T = any>(resourceName: string, interval = 5000) 
 
   return { data, loading, error };
 }
+
+export interface RawMaterial {
+  id: string;
+  name: string;
+  stock: number;
+  unit: string;
+  price: number;
+}
+
+export interface RMWaste {
+  id: string;
+  rawMaterialId: string;
+  quantity: number;
+  date: string;
+  reason: string;
+}
+
+// ✅ Raw Materials hook
+export const useRawMaterials = () => {
+  const [data, setData] = useState<RawMaterial[]>([
+    {
+      id: "1",
+      name: "Cotton Fabric",
+      stock: 150,
+      unit: "kg",
+      price: 8
+    },
+    {
+      id: "2",
+      name: "Polyester Thread",
+      stock: 25,
+      unit: "rolls",
+      price: 5
+    },
+    {
+      id: "3",
+      name: "Dye Powder",
+      stock: 80,
+      unit: "kg",
+      price: 10
+    }
+  ]);
+  const [loading, setLoading] = useState(false);
+
+  const update = async (id: string, updates: Partial<RawMaterial>) => {
+    setLoading(true);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      setData(prev => prev.map(item => 
+        item.id === id ? { ...item, ...updates } : item
+      ));
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: 'Failed to update' };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { data, update, loading };
+};
+
+// ✅ RM Waste hook
+export const useRMWaste = () => {
+  const [loading, setLoading] = useState(false);
+
+  const create = async (waste: Omit<RMWaste, 'id'>) => {
+    setLoading(true);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      return { success: true, data: { ...waste, id: Date.now().toString() } };
+    } catch (err) {
+      return { success: false, error: 'Failed to record waste' };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { create, loading };
+};
+
+

@@ -1,22 +1,37 @@
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import EmptyState from "@/components/EmptyState";
+import PageHeader from "@/components/PageHeader";
+import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, CheckCircle, Clock, XCircle, Download } from "lucide-react";
-import PageHeader from "@/components/PageHeader";
-import EmptyState from "@/components/EmptyState";
-import StatusBadge from "@/components/StatusBadge";
+import { useProduction } from "@/hooks/useBackend"; // ✅ NEW: Backend hook
+import { CheckCircle, Clock, Download, Loader2, Plus, Trash2, XCircle } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const ProductionList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { productions, products, updateProduction, deleteProduction } = useStore();
+  
+  // ✅ NEW: Backend hook instead of useStore
+  const { 
+    data: productions = [], 
+    remove, 
+    loading,
+    update, // Assuming update function exists
+    error 
+  } = useProduction();
+  
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "running" | "completed" | "cancelled">("all");
+
+  // Dummy products data (replace with useProducts hook later)
+  const products = [
+    { id: "1", name: "Product A", sku: "PRD001", unit: "kg" },
+    { id: "2", name: "Product B", sku: "PRD002", unit: "pcs" },
+  ];
 
   const filteredProductions = productions.filter((prod) => {
     const product = products.find((p) => p.id === prod.productId);
@@ -28,56 +43,73 @@ const ProductionList = () => {
     return matchesSearch && matchesStatus;
   });
 
-  const handleCompleteProduction = (id: string) => {
+  // ✅ NEW: Backend delete with loading & toast
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Are you sure you want to delete this production record?")) return;
+    
     try {
-      updateProduction(id, {
+      const result = await remove(id);
+      if (result.success) {
+        toast({
+          title: "✅ Success",
+          description: "Production deleted successfully",
+        });
+      } else {
+        throw new Error(result.error || "Delete failed");
+      }
+    } catch (error: any) {
+      toast({
+        title: "❌ Error",
+        description: error.message || "Failed to delete production",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // ✅ NEW: Backend complete production
+  const handleCompleteProduction = async (id: string) => {
+    try {
+      const result = await update(id, {
         status: "completed",
         endDate: new Date().toISOString().split("T")[0],
       });
-      toast({
-        title: "Success",
-        description: "Production marked as completed",
-      });
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to update production",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleCancelProduction = (id: string) => {
-    try {
-      updateProduction(id, { status: "cancelled" });
-      toast({
-        title: "Success",
-        description: "Production cancelled",
-      });
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to cancel production",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleDelete = (id: string) => {
-    if (window.confirm("Are you sure you want to delete this production record?")) {
-      try {
-        deleteProduction(id);
+      
+      if (result.success) {
         toast({
-          title: "Success",
-          description: "Production deleted successfully",
+          title: "✅ Success",
+          description: "Production marked as completed",
         });
-      } catch (error) {
-        toast({
-          title: "Error",
-          description: "Failed to delete production",
-          variant: "destructive",
-        });
+      } else {
+        throw new Error(result.error || "Update failed");
       }
+    } catch (error: any) {
+      toast({
+        title: "❌ Error",
+        description: error.message || "Failed to update production",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // ✅ NEW: Backend cancel production
+  const handleCancelProduction = async (id: string) => {
+    try {
+      const result = await update(id, { status: "cancelled" });
+      
+      if (result.success) {
+        toast({
+          title: "✅ Success",
+          description: "Production cancelled",
+        });
+      } else {
+        throw new Error(result.error || "Update failed");
+      }
+    } catch (error: any) {
+      toast({
+        title: "❌ Error",
+        description: error.message || "Failed to cancel production",
+        variant: "destructive",
+      });
     }
   };
 
@@ -104,6 +136,7 @@ const ProductionList = () => {
     a.href = url;
     a.download = "productions.csv";
     a.click();
+    window.URL.revokeObjectURL(url);
   };
 
   const stats = {
@@ -128,6 +161,27 @@ const ProductionList = () => {
 
   const [density, setDensity] = useState<"compact" | "comfortable">("comfortable");
   const cellClass = density === "compact" ? "py-2" : "py-3";
+
+  // ✅ Loading & Error states
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <p>Loading productions...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+        <div className="text-destructive">Error: {error}</div>
+        <Button onClick={() => window.location.reload()}>Retry</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -154,9 +208,7 @@ const ProductionList = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Productions
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Productions</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold">{stats.total}</p>
@@ -164,9 +216,7 @@ const ProductionList = () => {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Running
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Running</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold text-blue-600">{stats.running}</p>
@@ -174,9 +224,7 @@ const ProductionList = () => {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Completed
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Completed</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold text-green-600">{stats.completed}</p>
@@ -184,9 +232,7 @@ const ProductionList = () => {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Cancelled
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Cancelled</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold text-red-600">{stats.cancelled}</p>
@@ -202,7 +248,7 @@ const ProductionList = () => {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-medium">Search Reference / Product</label>
+              <label className="text-sm font-medium mb-2 block">Search Reference / Product</label>
               <Input
                 placeholder="Search..."
                 value={searchTerm}
@@ -210,7 +256,7 @@ const ProductionList = () => {
               />
             </div>
             <div>
-              <label className="text-sm font-medium">Filter by Status</label>
+              <label className="text-sm font-medium mb-2 block">Filter by Status</label>
               <select
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 value={filterStatus}
@@ -229,10 +275,22 @@ const ProductionList = () => {
       {/* Table */}
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between space-y-3 sm:space-y-0 pb-4">
-          <CardTitle>Production Records</CardTitle>
+          <CardTitle>Production Records ({filteredProductions.length})</CardTitle>
           <div className="inline-flex rounded-md border p-1 w-full sm:w-auto">
-            <Button variant={density === "comfortable" ? "default" : "ghost"} size="sm" onClick={() => setDensity("comfortable")}>Comfortable</Button>
-            <Button variant={density === "compact" ? "default" : "ghost"} size="sm" onClick={() => setDensity("compact")}>Compact</Button>
+            <Button 
+              variant={density === "comfortable" ? "default" : "ghost"} 
+              size="sm" 
+              onClick={() => setDensity("comfortable")}
+            >
+              Comfortable
+            </Button>
+            <Button 
+              variant={density === "compact" ? "default" : "ghost"} 
+              size="sm" 
+              onClick={() => setDensity("compact")}
+            >
+              Compact
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -283,6 +341,7 @@ const ProductionList = () => {
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => handleCompleteProduction(production.id)}
+                                  disabled={loading}
                                   title="Mark as completed"
                                 >
                                   <CheckCircle className="w-4 h-4 text-green-600" />
@@ -291,6 +350,7 @@ const ProductionList = () => {
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => handleCancelProduction(production.id)}
+                                  disabled={loading}
                                   title="Cancel production"
                                 >
                                   <XCircle className="w-4 h-4 text-red-600" />
@@ -301,6 +361,7 @@ const ProductionList = () => {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleDelete(production.id)}
+                              disabled={loading}
                               title="Delete production"
                             >
                               <Trash2 className="w-4 h-4 text-red-600" />

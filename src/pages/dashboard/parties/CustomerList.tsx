@@ -1,28 +1,30 @@
-﻿import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+﻿import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Pencil, Trash2, Plus, Search } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
-import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import { useParties } from "@/hooks/useBackend";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const CustomerList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { customers, updateCustomer, deleteCustomer } = useStore();
+  const { data: customers = [], update, remove, loading } = useParties(); // backend hook
+
   const [searchQuery, setSearchQuery] = useState("");
   const [editingCustomer, setEditingCustomer] = useState<any>(null);
   const [editForm, setEditForm] = useState({ name: "", phone: "", email: "", address: "" });
 
-  const filteredCustomers = customers.filter((customer) =>
-    customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    customer.phone.includes(searchQuery) ||
-    customer.email.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredCustomers = customers.filter(
+    (customer) =>
+      customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      customer.phone.includes(searchQuery) ||
+      customer.email.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleEdit = (customer: any) => {
@@ -30,17 +32,25 @@ const CustomerList = () => {
     setEditForm({ name: customer.name, phone: customer.phone, email: customer.email, address: customer.address });
   };
 
-  const handleSaveEdit = () => {
-    if (editingCustomer) {
-      updateCustomer(editingCustomer.id, editForm);
+  const handleSaveEdit = async () => {
+    if (!editingCustomer) return;
+
+    const result = await update(editingCustomer.id, editForm);
+    if (result.success) {
       toast({ title: "Success", description: "Customer updated successfully" });
       setEditingCustomer(null);
+    } else {
+      toast({ title: "Error", description: result.error || "Failed to update customer", variant: "destructive" });
     }
   };
 
-  const handleDelete = (id: string) => {
-    deleteCustomer(id);
-    toast({ title: "Success", description: "Customer deleted successfully" });
+  const handleDelete = async (id: string) => {
+    const result = await remove(id);
+    if (result.success) {
+      toast({ title: "Success", description: "Customer deleted successfully" });
+    } else {
+      toast({ title: "Error", description: result.error || "Failed to delete customer", variant: "destructive" });
+    }
   };
 
   return (
@@ -58,7 +68,12 @@ const CustomerList = () => {
           <CardTitle>All Customers ({filteredCustomers.length})</CardTitle>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input placeholder="Search..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 w-64" />
+            <Input
+              placeholder="Search..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 w-64"
+            />
           </div>
         </CardHeader>
         <CardContent>
@@ -99,11 +114,15 @@ const CustomerList = () => {
                             <AlertDialogContent>
                               <AlertDialogHeader>
                                 <AlertDialogTitle>Delete Customer</AlertDialogTitle>
-                                <AlertDialogDescription>Are you sure you want to delete this customer?</AlertDialogDescription>
+                                <AlertDialogDescription>
+                                  Are you sure you want to delete this customer?
+                                </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleDelete(customer.id)}>Delete</AlertDialogAction>
+                                <AlertDialogAction onClick={() => handleDelete(customer.id)}>
+                                  Delete
+                                </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>
@@ -113,7 +132,9 @@ const CustomerList = () => {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">No customers found</TableCell>
+                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                      No customers found
+                    </TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -128,11 +149,37 @@ const CustomerList = () => {
             <DialogTitle>Edit Customer</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div><Label>Name</Label><Input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} /></div>
-            <div><Label>Phone</Label><Input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} /></div>
-            <div><Label>Email</Label><Input value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} /></div>
-            <div><Label>Address</Label><Input value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} /></div>
-            <Button onClick={handleSaveEdit} className="w-full">Save Changes</Button>
+            <div>
+              <Label>Name</Label>
+              <Input
+                value={editForm.name}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>Phone</Label>
+              <Input
+                value={editForm.phone}
+                onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>Email</Label>
+              <Input
+                value={editForm.email}
+                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>Address</Label>
+              <Input
+                value={editForm.address}
+                onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+              />
+            </div>
+            <Button onClick={handleSaveEdit} className="w-full" disabled={loading}>
+              {loading ? "Saving..." : "Save Changes"}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
