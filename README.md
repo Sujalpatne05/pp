@@ -40,11 +40,6 @@ PORT=5000
 
 ---
 
-### 3️⃣ Screenshots (ONLY if ready)
-```md
-## 📸 Screenshots
-<img width="1366" height="768" alt="image" src="https://github.com/user-attachments/assets/d0541e0a-8ff1-43bf-bdde-9aec4bde30e8" />
-
 ## 👨‍💻 Author
 **Shoheb Khan**  
 Full Stack Developer
