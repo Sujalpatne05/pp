@@ -52,9 +52,6 @@ npm run dev
 Server will run at:
 http://localhost:5000
 
-
-
-
 ### Frontend Setup
 cd frontend
 npm install
@@ -62,3 +59,10 @@ npm run dev
 
 Frontend will run at:
 http://localhost:3000
+
+🔐 Environment Variables
+Frontend (frontend/.env)
+VITE_API_URL=http://localhost:5000/api
+
+Backend (backend/.env)
+PORT=5000
