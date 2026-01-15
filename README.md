@@ -6,7 +6,7 @@ A full-stack Production Management System built using modern web technologies.
 ## 🚀 Tech Stack
 - Frontend: React + TypeScript + Vite
 - Backend: Node.js + Express
-- Database: MongoDB
+- Database: filebased storage
 - State Management: Backend APIs (Zustand removed)
 
 ## 📦 Features
