@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Production Management System
 
 A full-stack Production Management System built using modern web technologies.
@@ -43,4 +44,6 @@ PORT=5000
 ## 👨‍💻 Author
 **Shoheb Khan**  
 Full Stack Developer
+=======
+>>>>>>> 3e22cd28080171326515e3df68f37e8b1f8e1b3f
 
