@@ -32,3 +32,19 @@ A full-stack Production Management System built using modern web technologies to
 - Backend-driven state (Zustand removed)
 
 ---
+
+## 📁 Project Structure
+production-management-system/
+├── frontend/ # React + Vite frontend
+├── backend/ # Node.js + Express backend
+└── README.md
+
+---
+
+## 🚀 Getting Started
+
+### Backend Setup
+```bash
+cd backend
+npm install
+npm run dev
