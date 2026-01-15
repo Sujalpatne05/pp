@@ -38,7 +38,6 @@ A full-stack Production Management System built using modern web technologies to
 production-management-system/
 ├── frontend/ # React + Vite app
 └── backend/ # Node.js + Express API
-└── README.md
 
 ---
 
@@ -52,6 +51,9 @@ npm run dev
 
 Server will run at:
 http://localhost:5000
+
+
+
 
 ### Frontend Setup
 cd frontend
