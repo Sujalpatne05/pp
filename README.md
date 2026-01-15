@@ -1,45 +1,23 @@
-# 🚀 Production Management System
+# Production Management System
 
-A full-stack Production Management System built using modern web technologies to manage orders, production, inventory, attendance, and more.
+A full-stack Production Management System.
 
----
+## 📦 Projects
+- Frontend: React + TypeScript + Vite
+- Backend: Node.js + Express (File-based JSON storage)
 
-## 🧰 Tech Stack
-
-### Frontend
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-
-### Backend
-- Node.js
-- Express.js
-- File-based JSON storage (for development)
-
----
-
-## ✨ Features
-
-- Orders Management
-- Production Tracking
-- Purchases
-- Inventory / Stock Management
-- Attendance Management
-- Users & Roles
-- Quotations
-- Wastage Management
-- Backend-driven state (Zustand removed)
-
----
-
-## 📁 Project Structure
+## 📁 Structure
+- `/frontend` → Frontend application
+- `/backend` → Backend API server
 
 production-management-system/
-├── frontend/ # React + Vite app
-└── backend/ # Node.js + Express API
-
----
+├── frontend/
+│   └── README.md   (optional)
+├── backend/
+│   ├── server.js
+│   ├── data/
+│   └── README.md   
+└── README.md       
 
 ## 🚀 Getting Started
 
