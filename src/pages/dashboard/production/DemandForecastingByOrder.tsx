@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { Download, TrendingUp } from "lucide-react";
 import {
   LineChart,
@@ -30,7 +30,7 @@ interface OrderForecast {
 }
 
 const DemandForecastingByOrder = () => {
-  const { sales } = useStore();
+  const { data: sales = [] } = useBackendResource('sales');
   const [searchTerm, setSearchTerm] = useState("");
   const [timeRange, setTimeRange] = useState("30"); // days
 

@@ -5,8 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
-import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Plus, Search, Pencil, Trash2, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -14,7 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const CurrencyList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { currencies, updateCurrency, deleteCurrency } = useStore();
+  const { data: currencies = [], update: updateCurrency, remove: deleteCurrency, loading } = useBackendResource('settings');
   const [searchTerm, setSearchTerm] = useState("");
   const [editingCurrency, setEditingCurrency] = useState<typeof currencies[0] | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -30,18 +30,34 @@ const CurrencyList = () => {
     setEditData({ name: currency.name, code: currency.code, symbol: currency.symbol, rate: currency.rate });
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!editingCurrency) return;
-    updateCurrency(editingCurrency.id, editData);
-    toast({ title: "Currency Updated", description: "Currency has been updated." });
-    setEditingCurrency(null);
+    try {
+      const result = await updateCurrency(editingCurrency.id, editData);
+      if (result.success) {
+        toast({ title: "✅ Currency Updated", description: "Currency has been updated." });
+        setEditingCurrency(null);
+      } else {
+        throw new Error(result.error || "Failed to update currency");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to update currency", variant: "destructive" });
+    }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteId) return;
-    deleteCurrency(deleteId);
-    toast({ title: "Currency Deleted", description: "Currency has been deleted." });
-    setDeleteId(null);
+    try {
+      const result = await deleteCurrency(deleteId);
+      if (result.success) {
+        toast({ title: "✅ Currency Deleted", description: "Currency has been deleted." });
+        setDeleteId(null);
+      } else {
+        throw new Error(result.error || "Failed to delete currency");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to delete currency", variant: "destructive" });
+    }
   };
 
   return (

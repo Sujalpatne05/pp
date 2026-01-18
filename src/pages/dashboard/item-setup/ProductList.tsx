@@ -4,9 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Pencil, Trash2, Download } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Download, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -16,7 +16,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const ProductList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { products, productCategories, updateProduct, deleteProduct } = useStore();
+  // ✅ NEW: Backend hooks instead of useStore
+  const { data: products = [], update: updateProduct, remove: deleteProduct, loading } = useBackendResource('production');
+  const categoriesHook = useBackendResource('product-categories');
+  const { data: productCategories = [] } = categoriesHook;
   const [searchQuery, setSearchQuery] = useState("");
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [editForm, setEditForm] = useState({ name: "", categoryId: "", price: 0, cost: 0, stock: 0, status: "active" as "active" | "inactive" });
@@ -33,17 +36,33 @@ const ProductList = () => {
     setEditForm({ name: product.name, categoryId: product.categoryId, price: product.price, cost: product.cost, stock: product.stock, status: product.status });
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (editingProduct) {
-      updateProduct(editingProduct.id, editForm);
-      toast({ title: "Success", description: "Product updated successfully" });
-      setEditingProduct(null);
+      try {
+        const result = await updateProduct(editingProduct.id, editForm);
+        if (result.success) {
+          toast({ title: "✅ Success", description: "Product updated successfully" });
+          setEditingProduct(null);
+        } else {
+          throw new Error(result.error || "Failed to update product");
+        }
+      } catch (error: any) {
+        toast({ title: "Error", description: error.message || "Failed to update product", variant: "destructive" });
+      }
     }
   };
 
-  const handleDelete = (id: string) => {
-    deleteProduct(id);
-    toast({ title: "Success", description: "Product deleted successfully" });
+  const handleDelete = async (id: string) => {
+    try {
+      const result = await deleteProduct(id);
+      if (result.success) {
+        toast({ title: "✅ Success", description: "Product deleted successfully" });
+      } else {
+        throw new Error(result.error || "Failed to delete product");
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to delete product", variant: "destructive" });
+    }
   };
 
   const handleExport = () => {

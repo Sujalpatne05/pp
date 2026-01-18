@@ -4,15 +4,15 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Download, CheckCircle } from "lucide-react";
+import { Plus, Search, Download, CheckCircle, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
 
 const PayrollList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { payrolls, updatePayroll } = useStore();
+  const { data: payrolls = [], update: updatePayroll, loading } = useBackendResource('payroll');
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredPayrolls = payrolls.filter((p) =>
@@ -23,9 +23,17 @@ const PayrollList = () => {
   const totalPaid = payrolls.filter(p => p.status === "paid").reduce((sum, p) => sum + p.netSalary, 0);
   const totalPending = payrolls.filter(p => p.status === "pending").reduce((sum, p) => sum + p.netSalary, 0);
 
-  const handleMarkPaid = (id: string) => {
-    updatePayroll(id, { status: "paid" });
-    toast({ title: "Success", description: "Payroll marked as paid" });
+  const handleMarkPaid = async (id: string) => {
+    try {
+      const result = await updatePayroll(id, { status: "paid" });
+      if (result.success) {
+        toast({ title: "✅ Success", description: "Payroll marked as paid" });
+      } else {
+        throw new Error(result.error || "Failed to update payroll");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to update payroll", variant: "destructive" });
+    }
   };
 
   const handleExport = () => {

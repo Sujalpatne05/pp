@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus, Search, Download } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 
 const CustomerReceiveList = () => {
   const navigate = useNavigate();
-  const { customerReceives, customers } = useStore();
+  const { data: customerReceives = [] } = useBackendResource('payments');
+  const { data: customers = [] } = useBackendResource('parties');
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredReceives = customerReceives.filter((r) =>

@@ -521,3 +521,47 @@ For issues or questions:
 4. Review this README for API usage
 
 Happy coding! 🚀
+
+---
+
+## 🔐 Authentication & Roles
+
+This backend now includes simple JWT authentication and role-based access control (RBAC).
+
+### Auth Endpoints
+- POST /api/auth/login — Login with email or username and password. Returns { token, user }.
+- GET  /api/auth/me — Get the current authenticated user.
+
+Include the token in requests:
+
+Authorization: Bearer <JWT_TOKEN>
+
+### Default Dev Accounts
+On first run (empty users.json), the server seeds three users:
+- Super Admin — username: superadmin, password: password
+- Admin — username: admin, password: password
+- User — username: user, password: password
+
+Change these in production and set JWT_SECRET env var.
+
+### Roles & Permissions
+- super_admin: Full access; manage users; perform /api/clear-all.
+- admin: Read all resources; create/update/delete non-user resources; access /api/backup, /api/all-data.
+- user: Read resources and own user profile.
+
+### Protected Routes
+- All POST/PUT/DELETE on non-user resources require admin or super_admin.
+- users resource: listing requires admin/super_admin; single user fetch allows self or admin/super_admin; write operations require super_admin.
+- Special endpoints: /api/all-data and /api/backup require admin/super_admin; /api/clear-all requires super_admin.
+
+### Frontend Usage
+Store the token in localStorage and the API service will attach it automatically:
+
+// login
+// const { token, user } = await api.login({ username: 'admin', password: 'password' }).then(r => r.data || r);
+// localStorage.setItem('token', token);
+
+// subsequent requests include Authorization: Bearer <token>
+// const users = await api.get('users');
+
+Note: Passwords in the seed are plaintext for development convenience. Use hashed passwords and secure credential management in production.

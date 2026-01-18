@@ -3,15 +3,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { Download, Calendar, TrendingUp, DollarSign, Package } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Download, Calendar, TrendingUp, DollarSign, Package, Loader2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from "recharts";
 import { format, parseISO, isWithinInterval } from "date-fns";
 
 const COLORS = ['hsl(217, 91%, 60%)', 'hsl(262, 83%, 58%)', 'hsl(142, 76%, 36%)', 'hsl(38, 92%, 50%)', 'hsl(0, 84%, 60%)'];
 
 const PurchaseReport = () => {
-  const { purchases, suppliers, rawMaterials } = useStore();
+  const { data: purchases = [], loading } = useBackendResource('purchases');
+  const { data: suppliers = [] } = useBackendResource('parties');
+  const { data: rawMaterials = [] } = useBackendResource('inventory');
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
     date.setMonth(date.getMonth() - 1);

@@ -3,15 +3,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, Edit, Download } from "lucide-react";
+import { Plus, Trash2, Edit, Download, Loader2 } from "lucide-react";
 
 const ProductionLossList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { productionLosses, deleteProductionLoss } = useStore();
+  const { data: productionLosses = [], remove: deleteProductionLoss, loading } = useBackendResource('wastes');
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("");
 
@@ -23,18 +23,22 @@ const ProductionLossList = () => {
     return matchesSearch && matchesType;
   });
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (window.confirm("Are you sure you want to delete this production loss record?")) {
       try {
-        deleteProductionLoss(id);
+        const result = await deleteProductionLoss(id);
+        if (result.success) {
+          toast({
+            title: "✅ Success",
+            description: "Production loss deleted successfully",
+          });
+        } else {
+          throw new Error(result.error || "Failed to delete production loss");
+        }
+      } catch (error: any) {
         toast({
-          title: "Success",
-          description: "Production loss deleted successfully",
-        });
-      } catch (error) {
-        toast({
-          title: "Error",
-          description: "Failed to delete production loss",
+          title: "❌ Error",
+          description: error.message || "Failed to delete production loss",
           variant: "destructive",
         });
       }

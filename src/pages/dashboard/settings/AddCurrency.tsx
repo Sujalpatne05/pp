@@ -5,27 +5,36 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Loader2 } from "lucide-react";
 
 const AddCurrency = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { addCurrency } = useStore();
+  const { create: addCurrency, loading } = useBackendResource('settings');
   
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [symbol, setSymbol] = useState("");
   const [rate, setRate] = useState("1");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !code.trim() || !symbol.trim()) {
       toast({ title: "Error", description: "Please fill all fields", variant: "destructive" });
       return;
     }
-    addCurrency({ name, code, symbol, rate: parseFloat(rate) || 1 });
-    toast({ title: "Currency Created", description: `Currency "${name}" created.` });
-    navigate("/dashboard/settings/currencies");
+    try {
+      const result = await addCurrency({ name, code, symbol, rate: parseFloat(rate) || 1 });
+      if (result.success) {
+        toast({ title: "✅ Currency Created", description: `Currency "${name}" created.` });
+        navigate("/dashboard/settings/currencies");
+      } else {
+        throw new Error(result.error || "Failed to create currency");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to create currency", variant: "destructive" });
+    }
   };
 
   return (

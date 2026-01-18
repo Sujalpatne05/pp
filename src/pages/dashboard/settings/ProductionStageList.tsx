@@ -5,8 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
-import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Plus, Search, Pencil, Trash2, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -14,7 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const ProductionStageList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { productionStages, updateProductionStage, deleteProductionStage } = useStore();
+  const { data: productionStages = [], update: updateProductionStage, remove: deleteProductionStage, loading } = useBackendResource('settings');
   const [searchTerm, setSearchTerm] = useState("");
   const [editingStage, setEditingStage] = useState<typeof productionStages[0] | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -28,18 +28,34 @@ const ProductionStageList = () => {
     setEditData({ name: stage.name, order: stage.order });
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!editingStage) return;
-    updateProductionStage(editingStage.id, editData);
-    toast({ title: "Stage Updated", description: "Production stage has been updated." });
-    setEditingStage(null);
+    try {
+      const result = await updateProductionStage(editingStage.id, editData);
+      if (result.success) {
+        toast({ title: "✅ Stage Updated", description: "Production stage has been updated." });
+        setEditingStage(null);
+      } else {
+        throw new Error(result.error || "Failed to update stage");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to update stage", variant: "destructive" });
+    }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteId) return;
-    deleteProductionStage(deleteId);
-    toast({ title: "Stage Deleted", description: "Production stage has been deleted." });
-    setDeleteId(null);
+    try {
+      const result = await deleteProductionStage(deleteId);
+      if (result.success) {
+        toast({ title: "✅ Stage Deleted", description: "Production stage has been deleted." });
+        setDeleteId(null);
+      } else {
+        throw new Error(result.error || "Failed to delete stage");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to delete stage", variant: "destructive" });
+    }
   };
 
   return (

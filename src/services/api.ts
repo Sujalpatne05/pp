@@ -34,6 +34,12 @@ class ApiService {
       ...options,
     };
 
+    // Attach auth token if present
+    const token = (typeof window !== 'undefined') ? localStorage.getItem('token') : null;
+    if (token) {
+      (config.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+    }
+
     try {
       const response = await fetch(url, config);
       const data = await response.json();
@@ -99,6 +105,15 @@ class ApiService {
   // Clear all data
   async clearAll(): Promise<ApiResponse> {
     return this.request('/clear-all', { method: 'POST' });
+  }
+
+  // Auth helpers
+  async login(credentials: { email?: string; username?: string; password: string }): Promise<ApiResponse<{ token: string; user: any }>> {
+    return this.request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) });
+  }
+
+  async me(): Promise<ApiResponse> {
+    return this.request('/auth/me');
   }
 }
 

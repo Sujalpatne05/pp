@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { Download, TrendingUp } from "lucide-react";
 import {
   BarChart,
@@ -41,7 +41,8 @@ const COLORS = [
 ];
 
 const DemandForecastingByProduct = () => {
-  const { sales, products } = useStore();
+  const { data: sales = [] } = useBackendResource('sales');
+  const { data: products = [] } = useBackendResource('production');
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState("quantity"); // quantity, value, trend
 

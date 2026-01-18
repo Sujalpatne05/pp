@@ -5,13 +5,19 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
+import { Loader2 } from "lucide-react";
 
 const AddProduct = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { productCategories, units, addProduct } = useStore();
+  // ✅ NEW: Backend hooks instead of useStore
+  const { create: addProduct, loading } = useBackendResource('production');
+  const categoriesHook = useBackendResource('product-categories');
+  const { data: productCategories = [] } = categoriesHook;
+  const unitsHook = useBackendResource('units');
+  const { data: units = [] } = unitsHook;
   const [form, setForm] = useState({
     name: "",
     categoryId: "",
@@ -23,26 +29,34 @@ const AddProduct = () => {
     status: "active" as "active" | "inactive"
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name || !form.categoryId || !form.price) {
       toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
       return;
     }
 
-    addProduct({
-      name: form.name,
-      categoryId: form.categoryId,
-      sku: form.sku || `PRD-${String(Date.now()).slice(-6)}`,
-      price: Number(form.price),
-      cost: Number(form.cost) || 0,
-      stock: Number(form.stock) || 0,
-      unit: form.unit,
-      status: form.status,
-    });
+    try {
+      const result = await addProduct({
+        name: form.name,
+        categoryId: form.categoryId,
+        sku: form.sku || `PRD-${String(Date.now()).slice(-6)}`,
+        price: Number(form.price),
+        cost: Number(form.cost) || 0,
+        stock: Number(form.stock) || 0,
+        unit: form.unit,
+        status: form.status,
+      });
 
-    toast({ title: "Success", description: "Product added successfully" });
-    navigate("/dashboard/item-setup/products");
+      if (result.success) {
+        toast({ title: "✅ Success", description: "Product added successfully" });
+        navigate("/dashboard/item-setup/products");
+      } else {
+        throw new Error(result.error || "Failed to add product");
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to add product", variant: "destructive" });
+    }
   };
 
   return (

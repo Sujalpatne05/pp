@@ -4,9 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Pencil, Trash2, Download, AlertTriangle } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Download, AlertTriangle, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -16,7 +16,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const RawMaterialList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { rawMaterials, rmCategories, updateRawMaterial, deleteRawMaterial } = useStore();
+  // ✅ NEW: Backend hooks instead of useStore
+  const { data: rawMaterials = [], update: updateRawMaterial, remove: deleteRawMaterial, loading } = useBackendResource('inventory');
+  const categoriesHook = useBackendResource('rm-categories');
+  const { data: rmCategories = [] } = categoriesHook;
   const [searchQuery, setSearchQuery] = useState("");
   const [editingMaterial, setEditingMaterial] = useState<any>(null);
   const [editForm, setEditForm] = useState({ name: "", categoryId: "", price: 0, stock: 0, minStock: 0 });
@@ -34,17 +37,33 @@ const RawMaterialList = () => {
     setEditForm({ name: material.name, categoryId: material.categoryId, price: material.price, stock: material.stock, minStock: material.minStock });
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (editingMaterial) {
-      updateRawMaterial(editingMaterial.id, editForm);
-      toast({ title: "Success", description: "Material updated successfully" });
-      setEditingMaterial(null);
+      try {
+        const result = await updateRawMaterial(editingMaterial.id, editForm);
+        if (result.success) {
+          toast({ title: "✅ Success", description: "Material updated successfully" });
+          setEditingMaterial(null);
+        } else {
+          throw new Error(result.error || "Failed to update material");
+        }
+      } catch (error: any) {
+        toast({ title: "Error", description: error.message || "Failed to update material", variant: "destructive" });
+      }
     }
   };
 
-  const handleDelete = (id: string) => {
-    deleteRawMaterial(id);
-    toast({ title: "Success", description: "Material deleted successfully" });
+  const handleDelete = async (id: string) => {
+    try {
+      const result = await deleteRawMaterial(id);
+      if (result.success) {
+        toast({ title: "✅ Success", description: "Material deleted successfully" });
+      } else {
+        throw new Error(result.error || "Failed to delete material");
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to delete material", variant: "destructive" });
+    }
   };
 
   const handleExport = () => {

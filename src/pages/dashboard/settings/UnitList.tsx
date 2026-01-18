@@ -5,8 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
-import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Plus, Search, Pencil, Trash2, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -14,7 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const UnitList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { units, updateUnit, deleteUnit } = useStore();
+  const { data: units = [], update: updateUnit, remove: deleteUnit, loading } = useBackendResource('settings');
   const [searchTerm, setSearchTerm] = useState("");
   const [editingUnit, setEditingUnit] = useState<typeof units[0] | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -30,18 +30,34 @@ const UnitList = () => {
     setEditData({ name: unit.name, shortName: unit.shortName });
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!editingUnit) return;
-    updateUnit(editingUnit.id, editData);
-    toast({ title: "Unit Updated", description: "Unit has been updated." });
-    setEditingUnit(null);
+    try {
+      const result = await updateUnit(editingUnit.id, editData);
+      if (result.success) {
+        toast({ title: "✅ Unit Updated", description: "Unit has been updated." });
+        setEditingUnit(null);
+      } else {
+        throw new Error(result.error || "Failed to update unit");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to update unit", variant: "destructive" });
+    }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteId) return;
-    deleteUnit(deleteId);
-    toast({ title: "Unit Deleted", description: "Unit has been deleted." });
-    setDeleteId(null);
+    try {
+      const result = await deleteUnit(deleteId);
+      if (result.success) {
+        toast({ title: "✅ Unit Deleted", description: "Unit has been deleted." });
+        setDeleteId(null);
+      } else {
+        throw new Error(result.error || "Failed to delete unit");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to delete unit", variant: "destructive" });
+    }
   };
 
   return (

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { Download, ArrowLeft } from "lucide-react";
 
 interface CustomerDueData {
@@ -18,7 +18,8 @@ interface CustomerDueData {
 
 const CustomerDueReport = () => {
   const navigate = useNavigate();
-  const { sales, customers } = useStore();
+  const { data: sales = [] } = useBackendResource('sales');
+  const { data: customers = [] } = useBackendResource('parties');
 
   const reportData = useMemo(() => {
     const customerMap: Record<string, { name: string; totalAmount: number; paid: number; due: number; count: number }> = {};

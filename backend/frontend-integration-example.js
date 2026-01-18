@@ -6,6 +6,14 @@
 
 const API_URL = 'http://localhost:5000/api';
 
+// Simple auth token storage
+function setToken(token) {
+  try { localStorage.setItem('token', token); } catch {}
+}
+function getToken() {
+  try { return localStorage.getItem('token'); } catch { return null; }
+}
+
 // ============================================
 // 1. BASIC FETCH EXAMPLES
 // ============================================
@@ -181,6 +189,12 @@ class ApiService {
       ...options,
     };
 
+    // attach Authorization if available
+    const token = getToken();
+    if (token) {
+      config.headers['Authorization'] = `Bearer ${token}`;
+    }
+
     try {
       const response = await fetch(url, config);
       const data = await response.json();
@@ -237,6 +251,18 @@ class ApiService {
   async health() {
     return this.request('/health');
   }
+
+  // Auth
+  async login({ email, username, password }) {
+    return this.request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, username, password })
+    });
+  }
+
+  async me() {
+    return this.request('/auth/me');
+  }
 }
 
 // Usage
@@ -249,6 +275,16 @@ const api = new ApiService();
 // Example 1: User Management
 async function userManagementExample() {
   const api = new ApiService();
+
+  // Login first (dev credentials)
+  const loginRes = await api.login({ username: 'superadmin', password: 'password' });
+  if (loginRes.success) {
+    setToken(loginRes.token);
+    console.log('Logged in as:', loginRes.user);
+  } else {
+    console.warn('Login failed:', loginRes.error);
+    return;
+  }
 
   // Create a new user
   const newUser = await api.post('users', {
@@ -278,6 +314,12 @@ async function userManagementExample() {
 // Example 2: Order Management
 async function orderManagementExample() {
   const api = new ApiService();
+
+  // Ensure logged in
+  if (!getToken()) {
+    const loginRes = await api.login({ username: 'admin', password: 'password' });
+    if (loginRes.success) setToken(loginRes.token);
+  }
 
   // Create an order
   const order = await api.post('orders', {
@@ -315,6 +357,11 @@ async function orderManagementExample() {
 async function inventoryExample() {
   const api = new ApiService();
 
+  if (!getToken()) {
+    const loginRes = await api.login({ username: 'admin', password: 'password' });
+    if (loginRes.success) setToken(loginRes.token);
+  }
+
   // Add inventory item
   const item = await api.post('inventory', {
     sku: 'PROD-001',
@@ -343,6 +390,11 @@ async function inventoryExample() {
 async function attendanceExample() {
   const api = new ApiService();
 
+  if (!getToken()) {
+    const loginRes = await api.login({ username: 'admin', password: 'password' });
+    if (loginRes.success) setToken(loginRes.token);
+  }
+
   // Record check-in
   const attendance = await api.post('attendance', {
     userId: 'user-123',
@@ -370,6 +422,11 @@ async function attendanceExample() {
 // Example 5: Sales Tracking
 async function salesExample() {
   const api = new ApiService();
+
+  if (!getToken()) {
+    const loginRes = await api.login({ username: 'admin', password: 'password' });
+    if (loginRes.success) setToken(loginRes.token);
+  }
 
   // Record a sale
   const sale = await api.post('sales', {

@@ -5,13 +5,19 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
+import { Loader2 } from "lucide-react";
 
 const AddRawMaterial = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { rmCategories, units, addRawMaterial } = useStore();
+  // ✅ NEW: Backend hooks instead of useStore
+  const { create: addRawMaterial, loading } = useBackendResource('inventory');
+  const categoriesHook = useBackendResource('rm-categories');
+  const { data: rmCategories = [] } = categoriesHook;
+  const unitsHook = useBackendResource('units');
+  const { data: units = [] } = unitsHook;
   const [form, setForm] = useState({
     name: "",
     categoryId: "",
@@ -22,25 +28,33 @@ const AddRawMaterial = () => {
     minStock: "10"
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name || !form.categoryId) {
       toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
       return;
     }
 
-    addRawMaterial({
-      name: form.name,
-      categoryId: form.categoryId,
-      sku: form.sku || `RM-${String(Date.now()).slice(-6)}`,
-      price: Number(form.price) || 0,
-      stock: Number(form.stock) || 0,
-      unit: form.unit,
-      minStock: Number(form.minStock) || 10,
-    });
+    try {
+      const result = await addRawMaterial({
+        name: form.name,
+        categoryId: form.categoryId,
+        sku: form.sku || `RM-${String(Date.now()).slice(-6)}`,
+        price: Number(form.price) || 0,
+        stock: Number(form.stock) || 0,
+        unit: form.unit,
+        minStock: Number(form.minStock) || 10,
+      });
 
-    toast({ title: "Success", description: "Raw material added successfully" });
-    navigate("/dashboard/item-setup/raw-materials");
+      if (result.success) {
+        toast({ title: "✅ Success", description: "Raw material added successfully" });
+        navigate("/dashboard/item-setup/raw-materials");
+      } else {
+        throw new Error(result.error || "Failed to add raw material");
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to add raw material", variant: "destructive" });
+    }
   };
 
   return (

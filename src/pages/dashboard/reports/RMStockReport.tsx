@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { Download, ArrowLeft } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Download, ArrowLeft, Loader2 } from "lucide-react";
 
 interface StockData {
   rmId: string;
@@ -17,7 +17,7 @@ interface StockData {
 
 const RMStockReport = () => {
   const navigate = useNavigate();
-  const { rawMaterials } = useStore();
+  const { data: rawMaterials = [], loading } = useBackendResource('inventory');
 
   const stockData = useMemo(() => {
     return rawMaterials

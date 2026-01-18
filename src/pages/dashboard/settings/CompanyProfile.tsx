@@ -5,12 +5,13 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
-import { Building2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Building2, Loader2 } from "lucide-react";
 
 const CompanyProfile = () => {
   const { toast } = useToast();
-  const { companyProfile, updateCompanyProfile } = useStore();
+  const { data: companyData = [], update: updateCompanyProfile, loading } = useBackendResource('settings');
+  const companyProfile = companyData[0] || {};
   
   const [formData, setFormData] = useState({
     name: companyProfile.name,
@@ -21,13 +22,25 @@ const CompanyProfile = () => {
     currency: companyProfile.currency,
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateCompanyProfile(formData);
-    toast({
-      title: "Profile Updated",
-      description: "Company profile has been updated successfully.",
-    });
+    try {
+      const result = await updateCompanyProfile(companyProfile.id || 'default', formData);
+      if (result.success) {
+        toast({
+          title: "✅ Profile Updated",
+          description: "Company profile has been updated successfully.",
+        });
+      } else {
+        throw new Error(result.error || "Failed to update profile");
+      }
+    } catch (error: any) {
+      toast({
+        title: "❌ Error",
+        description: error.message || "Failed to update profile",
+        variant: "destructive",
+      });
+    }
   };
 
   return (

@@ -7,19 +7,23 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
+import { useWastes, useProduction, useInventory } from "@/hooks/useBackend";
+import { Loader2 } from "lucide-react";
 
 const AddProductWaste = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { products, addProductWaste, updateProduct } = useStore();
+  
+  // ✅ NEW: Backend hooks instead of useStore
+  const { create: addProductWaste, loading } = useWastes();
+  const { data: products = [], update: updateProduct } = useProduction();
   
   const [productId, setProductId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [reason, setReason] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!productId || !quantity) {
@@ -35,7 +39,7 @@ const AddProductWaste = () => {
     if (!product) return;
 
     const wasteQty = parseInt(quantity);
-    if (wasteQty > product.stock) {
+    if (wasteQty > (product.quantity || 0)) {
       toast({
         title: "Error",
         description: "Waste quantity cannot exceed available stock",
@@ -44,22 +48,35 @@ const AddProductWaste = () => {
       return;
     }
 
-    addProductWaste({
-      productId,
-      quantity: wasteQty,
-      date,
-      reason,
-    });
+    try {
+      // Save waste record
+      const wasteResult = await addProductWaste({
+        productId,
+        quantity: wasteQty,
+        date,
+        reason,
+      });
 
-    // Update stock
-    updateProduct(productId, { stock: product.stock - wasteQty });
+      if (wasteResult.success) {
+        // Update stock
+        await updateProduct(productId, { quantity: (product.quantity || 0) - wasteQty });
 
-    toast({
-      title: "Product Waste Recorded",
-      description: "Product waste has been recorded successfully.",
-    });
+        toast({
+          title: "✅ Product Waste Recorded",
+          description: "Product waste has been recorded successfully.",
+        });
 
-    navigate("/dashboard/product-wastes/list");
+        navigate("/dashboard/product-wastes/list");
+      } else {
+        throw new Error(wasteResult.error || "Failed to record waste");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to record waste",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -74,14 +91,14 @@ const AddProductWaste = () => {
           <form onSubmit={handleSubmit} className="space-y-4 max-w-md">
             <div className="space-y-2">
               <Label htmlFor="product">Product *</Label>
-              <Select value={productId} onValueChange={setProductId}>
+              <Select value={productId} onValueChange={setProductId} disabled={loading}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select product" />
                 </SelectTrigger>
                 <SelectContent>
                   {products.map((product) => (
                     <SelectItem key={product.id} value={product.id}>
-                      {product.name} (Stock: {product.stock} {product.unit})
+                      {product.name} (Stock: {product.quantity || 0} {product.unit || ""})
                     </SelectItem>
                   ))}
                 </SelectContent>

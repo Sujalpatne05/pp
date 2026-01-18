@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { Download, ArrowLeft } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Download, ArrowLeft, Loader2 } from "lucide-react";
 
 interface ItemWiseSale {
   productId: string;
@@ -17,7 +17,8 @@ interface ItemWiseSale {
 
 const ItemWiseSaleReport = () => {
   const navigate = useNavigate();
-  const { sales, products } = useStore();
+  const { data: sales = [], loading } = useBackendResource('sales');
+  const { data: products = [] } = useBackendResource('production');
 
   const reportData = useMemo(() => {
     const itemMap: Record<string, { name: string; quantity: number; amount: number; count: number; prices: number[] }> = {};

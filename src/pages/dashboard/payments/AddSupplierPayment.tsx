@@ -5,13 +5,16 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
+import { Loader2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
 
 const AddSupplierPayment = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { suppliers, addSupplierPayment, updateSupplier } = useStore();
+  const { data: suppliers = [] } = useBackendResource('parties');
+  const { create: addSupplierPayment, loading } = useBackendResource('payments');
+  const { update: updateSupplier } = useBackendResource('parties');
   const [form, setForm] = useState({
     supplierId: "",
     amount: "",
@@ -22,28 +25,35 @@ const AddSupplierPayment = () => {
 
   const selectedSupplier = suppliers.find(s => s.id === form.supplierId);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.supplierId || !form.amount) {
       toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
       return;
     }
 
-    const amount = Number(form.amount);
-    addSupplierPayment({
-      supplierId: form.supplierId,
-      amount,
-      date: form.date,
-      paymentMethod: form.paymentMethod,
-      reference: form.reference || `PAY-₹{String(Date.now()).slice(-6)}`,
-    });
+    try {
+      const amount = Number(form.amount);
+      const result = await addSupplierPayment({
+        supplierId: form.supplierId,
+        amount,
+        date: form.date,
+        paymentMethod: form.paymentMethod,
+        reference: form.reference || `PAY-${String(Date.now()).slice(-6)}`,
+      });
 
-    if (selectedSupplier) {
-      updateSupplier(form.supplierId, { balance: Math.max(0, selectedSupplier.balance - amount) });
+      if (result.success) {
+        if (selectedSupplier) {
+          await updateSupplier(form.supplierId, { balance: Math.max(0, selectedSupplier.balance - amount) });
+        }
+        toast({ title: "✅ Success", description: "Payment recorded successfully" });
+        navigate("/dashboard/supplier-payments/list");
+      } else {
+        throw new Error(result.error || "Failed to record payment");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to record payment", variant: "destructive" });
     }
-
-    toast({ title: "Success", description: "Payment recorded successfully" });
-    navigate("/dashboard/supplier-payments/list");
   };
 
   return (
@@ -99,7 +109,9 @@ const AddSupplierPayment = () => {
                 <Input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} placeholder="Payment reference" />
               </div>
             </div>
-            <Button type="submit" className="w-full">Save Payment</Button>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : "Save Payment"}
+            </Button>
           </form>
         </CardContent>
       </Card>

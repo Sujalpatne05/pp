@@ -2,7 +2,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { Download, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -21,7 +21,8 @@ interface BalanceSheetData {
 
 const BalanceSheet = () => {
   const navigate = useNavigate();
-  const { accounts, transactions } = useStore();
+  const { data: accounts = [] } = useBackendResource('accounts');
+  const { data: transactions = [] } = useBackendResource('transactions');
 
   // Calculate balance sheet data
   const balanceSheetData = useMemo<BalanceSheetData>(() => {

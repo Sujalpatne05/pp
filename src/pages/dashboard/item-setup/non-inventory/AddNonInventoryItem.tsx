@@ -23,8 +23,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
-import { ArrowLeft } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, Loader2 } from "lucide-react";
 
 const nonInventoryItemSchema = z.object({
   name: z.string().min(1, "Item name is required").min(3, "Name must be at least 3 characters"),
@@ -41,7 +42,8 @@ type NonInventoryItemFormValues = z.infer<typeof nonInventoryItemSchema>;
 
 const AddNonInventoryItem = () => {
   const navigate = useNavigate();
-  const { addNonInventoryItem } = useStore();
+  const { toast } = useToast();
+  const { create: addNonInventoryItem, loading } = useBackendResource('non-inventory-items');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<NonInventoryItemFormValues>({

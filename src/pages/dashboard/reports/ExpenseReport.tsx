@@ -3,15 +3,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { Download, Calendar, Receipt, DollarSign, TrendingDown } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Download, Calendar, Receipt, DollarSign, TrendingDown, Loader2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend } from "recharts";
 import { format, parseISO, isWithinInterval, eachMonthOfInterval, startOfMonth, endOfMonth } from "date-fns";
 
 const COLORS = ['hsl(262, 83%, 58%)', 'hsl(217, 91%, 60%)', 'hsl(142, 76%, 36%)', 'hsl(38, 92%, 50%)', 'hsl(0, 84%, 60%)', 'hsl(280, 70%, 50%)', 'hsl(180, 70%, 40%)'];
 
 const ExpenseReport = () => {
-  const { expenses, expenseCategories } = useStore();
+  const { data: expenses = [], loading } = useBackendResource('expenses');
+  const { data: expenseCategories = [] } = useBackendResource('settings');
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
     date.setMonth(date.getMonth() - 1);

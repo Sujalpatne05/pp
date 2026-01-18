@@ -11,12 +11,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
-import { Download, Trash2, Plus, ArrowLeft } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { useToast } from "@/hooks/use-toast";
+import { Download, Trash2, Plus, ArrowLeft, Loader2 } from "lucide-react";
 
 const NonInventoryItemList = () => {
   const navigate = useNavigate();
-  const { nonInventoryItems, deleteNonInventoryItem } = useStore();
+  const { toast } = useToast();
+  const { data: nonInventoryItems = [], remove: deleteNonInventoryItem, loading } = useBackendResource('non-inventory-items');
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 

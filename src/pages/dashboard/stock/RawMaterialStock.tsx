@@ -7,13 +7,25 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Layers, Search, Download, AlertTriangle, TrendingUp, TrendingDown, Plus, Minus } from "lucide-react";
-import { useStore } from "@/store/useStore";
+import { Layers, Search, Download, AlertTriangle, TrendingUp, TrendingDown, Plus, Minus, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useRMWastes, useBackendResource } from "@/hooks/useBackend";
 
 const RawMaterialStock = () => {
-  const { rawMaterials, rmCategories, updateRawMaterial, addStockAdjustment } = useStore();
   const { toast } = useToast();
+  
+  // ✅ NEW: Backend hooks instead of useStore
+  const rawMaterialsHook = useBackendResource("inventory");
+  const { data: rawMaterials = [] } = rawMaterialsHook;
+  const categoriesHook = useBackendResource("rm-categories");
+  const { data: rmCategories = [] } = categoriesHook;
+  const adjustmentsHook = useBackendResource("stock-adjustments");
+  const { create: addStockAdjustment } = adjustmentsHook;
+  
+  // For updating materials
+  const { update: updateRawMaterial } = rawMaterialsHook;
+  
+  const loading = rawMaterialsHook.loading || categoriesHook.loading;
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
@@ -58,7 +70,7 @@ const RawMaterialStock = () => {
     setAdjustDialogOpen(true);
   };
 
-  const handleSaveAdjustment = () => {
+  const handleSaveAdjustment = async () => {
     if (!selectedMaterial || !adjustmentQty) return;
     
     const qty = parseInt(adjustmentQty);
@@ -71,22 +83,40 @@ const RawMaterialStock = () => {
       ? selectedMaterial.stock + qty 
       : Math.max(0, selectedMaterial.stock - qty);
 
-    updateRawMaterial(selectedMaterial.id, { stock: newStock });
-    
-    addStockAdjustment({
-      rawMaterialId: selectedMaterial.id,
-      type: adjustmentType,
-      quantity: qty,
-      date: new Date().toISOString().split('T')[0],
-      reason: adjustmentReason || (adjustmentType === "add" ? "Stock addition" : "Stock removal"),
-    });
-    
-    toast({
-      title: "Stock Updated",
-      description: `${selectedMaterial.name} stock ${adjustmentType === "add" ? "increased" : "decreased"} by ${qty}. New stock: ${newStock}`,
-    });
-    
-    setAdjustDialogOpen(false);
+    try {
+      // Update the material stock in backend
+      const updateResult = await updateRawMaterial(selectedMaterial.id, { stock: newStock });
+      
+      if (updateResult.success) {
+        // Add adjustment record
+        const adjustResult = await addStockAdjustment({
+          rawMaterialId: selectedMaterial.id,
+          type: adjustmentType,
+          quantity: qty,
+          date: new Date().toISOString().split('T')[0],
+          reason: adjustmentReason || (adjustmentType === "add" ? "Stock addition" : "Stock removal"),
+        });
+        
+        if (adjustResult.success) {
+          toast({
+            title: "Stock Updated",
+            description: `${selectedMaterial.name} stock ${adjustmentType === "add" ? "increased" : "decreased"} by ${qty}. New stock: ${newStock}`,
+          });
+          
+          setAdjustDialogOpen(false);
+        } else {
+          throw new Error(adjustResult.error || "Failed to record adjustment");
+        }
+      } else {
+        throw new Error(updateResult.error || "Failed to update stock");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to save adjustment",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleExport = () => {

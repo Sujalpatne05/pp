@@ -3,13 +3,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { Download, Calendar, TrendingUp, TrendingDown, DollarSign, Target } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Download, Calendar, TrendingUp, TrendingDown, DollarSign, Target, Loader2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, ComposedChart, Area, Legend } from "recharts";
 import { format, parseISO, isWithinInterval, eachDayOfInterval, eachMonthOfInterval, startOfMonth, endOfMonth } from "date-fns";
 
 const ProfitLossReport = () => {
-  const { sales, purchases, expenses, products } = useStore();
+  const { data: sales = [], loading: salesLoading } = useBackendResource('sales');
+  const { data: purchases = [], loading: purchasesLoading } = useBackendResource('purchases');
+  const { data: expenses = [], loading: expensesLoading } = useBackendResource('expenses');
+  const { data: products = [] } = useBackendResource('production');
+  const loading = salesLoading || purchasesLoading || expensesLoading;
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
     date.setMonth(date.getMonth() - 3);

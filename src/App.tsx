@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Home from "./pages/dashboard/Home";
@@ -112,9 +113,24 @@ const PlaceholderPage = ({ title }: { title: string }) => (
   </div>
 );
 
+const RequireAuth = ({ children }: { children: React.ReactNode }) => {
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  if (!token) return <Navigate to="/login" replace />;
+  return <>{children}</>;
+};
+
+const RequireRole = ({ allowed, children }: { allowed: Array<"user"|"admin"|"super_admin">; children: React.ReactNode }) => {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!allowed.includes(user.role)) return <Navigate to="/dashboard/overview" replace />;
+  return <>{children}</>;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <LanguageProvider>
+      <AuthProvider>
       <TooltipProvider>
         <Toaster />
         <Sonner />
@@ -123,7 +139,7 @@ const App = () => (
             <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<Login />} />
             <Route path="/test-connection" element={<TestConnection />} />
-            <Route path="/dashboard" element={<Dashboard />}>
+            <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>}>
               <Route index element={<Home />} />
               <Route path="overview" element={<Overview />} />
               <Route path="profile" element={<UserProfile />} />
@@ -363,11 +379,11 @@ const App = () => (
               <Route path="reports/sectors/add" element={<AddSector />} />
               <Route path="reports/sectors/edit/:id" element={<EditSector />} />
 
-              {/* Users */}
-              <Route path="users/add-role" element={<AddRole />} />
-              <Route path="users/roles" element={<RoleList />} />
-              <Route path="users/add" element={<AddUser />} />
-              <Route path="users/list" element={<UserList />} />
+              {/* Users (admin/super_admin) */}
+              <Route path="users/add-role" element={<RequireRole allowed={["admin","super_admin"]}><AddRole /></RequireRole>} />
+              <Route path="users/roles" element={<RequireRole allowed={["admin","super_admin"]}><RoleList /></RequireRole>} />
+              <Route path="users/add" element={<RequireRole allowed={["admin","super_admin"]}><AddUser /></RequireRole>} />
+              <Route path="users/list" element={<RequireRole allowed={["admin","super_admin"]}><UserList /></RequireRole>} />
 
               {/* Settings */}
               <Route
@@ -389,13 +405,14 @@ const App = () => (
               />
               <Route path="settings/stages" element={<ProductionStageList />} />
 
-              {/* Backup */}
-              <Route path="backup" element={<BackupRestore />} />
+              {/* Backup (admin/super_admin) */}
+              <Route path="backup" element={<RequireRole allowed={["admin","super_admin"]}><BackupRestore /></RequireRole>} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>
+      </AuthProvider>
     </LanguageProvider>
   </QueryClientProvider>
 );

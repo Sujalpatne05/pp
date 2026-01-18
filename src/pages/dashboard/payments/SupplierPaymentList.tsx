@@ -3,13 +3,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Download } from "lucide-react";
+import { Plus, Search, Download, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 
 const SupplierPaymentList = () => {
   const navigate = useNavigate();
-  const { supplierPayments, suppliers } = useStore();
+  // ✅ NEW: Backend hooks instead of useStore
+  const { data: supplierPayments = [], loading } = useBackendResource('payments');
+  const { data: suppliers = [] } = useBackendResource('parties');
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredPayments = supplierPayments.filter((p) =>

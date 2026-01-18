@@ -5,17 +5,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Loader2 } from "lucide-react";
 
 const AddUnit = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { addUnit } = useStore();
+  const { create: addUnit, loading } = useBackendResource('settings');
   
   const [name, setName] = useState("");
   const [shortName, setShortName] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!name.trim() || !shortName.trim()) {
@@ -23,9 +24,17 @@ const AddUnit = () => {
       return;
     }
 
-    addUnit({ name, shortName });
-    toast({ title: "Unit Created", description: `Unit "${name}" created.` });
-    navigate("/dashboard/settings/units");
+    try {
+      const result = await addUnit({ name, shortName });
+      if (result.success) {
+        toast({ title: "✅ Unit Created", description: `Unit "${name}" created.` });
+        navigate("/dashboard/settings/units");
+      } else {
+        throw new Error(result.error || "Failed to create unit");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to create unit", variant: "destructive" });
+    }
   };
 
   return (

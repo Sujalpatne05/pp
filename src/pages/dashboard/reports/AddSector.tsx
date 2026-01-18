@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { useStore } from "@/store/useStore";
-import { toast } from "@/components/ui/use-toast";
-import { ArrowLeft, Factory } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, Factory, Loader2 } from "lucide-react";
 
 const sectorSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -22,7 +22,8 @@ type SectorFormValues = z.infer<typeof sectorSchema>;
 
 export default function AddSector() {
   const navigate = useNavigate();
-  const { addSector } = useStore();
+  const { create: addSector, loading } = useBackendResource('settings');
+  const { toast } = useToast();
 
   const form = useForm<SectorFormValues>({
     resolver: zodResolver(sectorSchema),
@@ -33,13 +34,25 @@ export default function AddSector() {
     },
   });
 
-  const onSubmit = (data: SectorFormValues) => {
-    addSector(data);
-    toast({
-      title: "Sector Created",
-      description: `Sector "${data.name}" has been created successfully.`,
-    });
-    navigate("/dashboard/reports/sectors");
+  const onSubmit = async (data: SectorFormValues) => {
+    try {
+      const result = await addSector(data);
+      if (result.success) {
+        toast({
+          title: "✅ Sector Created",
+          description: `Sector "${data.name}" has been created successfully.`,
+        });
+        navigate("/dashboard/reports/sectors");
+      } else {
+        throw new Error(result.error || "Failed to create sector");
+      }
+    } catch (error: any) {
+      toast({
+        title: "❌ Error",
+        description: error.message || "Failed to create sector",
+        variant: "destructive",
+      });
+    }
   };
 
   return (

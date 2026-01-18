@@ -6,7 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Loader2 } from "lucide-react";
 
 const permissions = [
   { id: "dashboard", label: "Dashboard", group: "General" },
@@ -27,7 +28,8 @@ const permissions = [
 const AddRole = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { addRole } = useStore();
+  // ✅ NEW: Backend hook instead of useStore
+  const { create: addRole, loading } = useBackendResource("roles");
   
   const [name, setName] = useState("");
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
@@ -48,7 +50,7 @@ const AddRole = () => {
     setSelectedPermissions([]);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!name.trim()) {
@@ -60,17 +62,28 @@ const AddRole = () => {
       return;
     }
 
-    addRole({
-      name,
-      permissions: selectedPermissions,
-    });
+    try {
+      const result = await addRole({
+        name,
+        permissions: selectedPermissions,
+      });
 
-    toast({
-      title: "Role Created",
-      description: `Role "${name}" has been created successfully.`,
-    });
-
-    navigate("/dashboard/users/roles");
+      if (result.success) {
+        toast({
+          title: "✅ Role Created",
+          description: `Role "${name}" has been created successfully.`,
+        });
+        navigate("/dashboard/users/roles");
+      } else {
+        throw new Error(result.error || "Failed to create role");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create role",
+        variant: "destructive",
+      });
+    }
   };
 
   const groupedPermissions = permissions.reduce((acc, perm) => {
@@ -139,8 +152,17 @@ const AddRole = () => {
             </div>
 
             <div className="flex gap-4">
-              <Button type="submit">Create Role</Button>
-              <Button type="button" variant="outline" onClick={() => navigate("/dashboard/users/roles")}>
+              <Button type="submit" disabled={loading}>
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  "Create Role"
+                )}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => navigate("/dashboard/users/roles")} disabled={loading}>
                 Cancel
               </Button>
             </div>

@@ -1,5 +1,6 @@
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,15 +12,22 @@ import CheckInOutDialog from "@/components/CheckInOutDialog";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 // InstallPWAButton intentionally not shown in UI
 
 const DashboardHeader = () => {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const { user, refresh } = useAuth();
 
-  const handleLogout = () => {
-    localStorage.removeItem("authToken");
-    navigate("/login");
+  const handleLogout = async () => {
+    try {
+      localStorage.removeItem("token");
+      localStorage.removeItem("authToken"); // legacy key cleanup
+      await refresh();
+    } finally {
+      navigate("/login");
+    }
   };
   
   return (
@@ -35,11 +43,27 @@ const DashboardHeader = () => {
 
         {/** Install button hidden per request **/}
 
+        {/* User info and actions */}
+        <div className="hidden md:flex items-center gap-2">
+          {user && (
+            <>
+              <Badge variant="outline" className="text-xs capitalize">
+                {user.role.replace("_", " ")}
+              </Badge>
+              <span className="text-sm text-muted-foreground">
+                {user.name || user.username || user.email || "User"}
+              </span>
+            </>
+          )}
+        </div>
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="rounded-full h-9 w-9 md:h-10 md:w-10">
               <Avatar>
-                <AvatarFallback className="bg-primary text-primary-foreground text-xs md:text-sm">A</AvatarFallback>
+                <AvatarFallback className="bg-primary text-primary-foreground text-xs md:text-sm">
+                  {user?.name?.[0]?.toUpperCase() || user?.username?.[0]?.toUpperCase() || "A"}
+                </AvatarFallback>
               </Avatar>
             </Button>
           </DropdownMenuTrigger>

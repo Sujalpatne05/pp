@@ -23,6 +23,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Sidebar,
   SidebarContent,
@@ -242,6 +243,7 @@ const menuItems: MenuItem[] = [
 export function AppSidebar() {
   const { open } = useSidebar();
   const [openItems, setOpenItems] = useState<string[]>([]);
+  const { user, isAdmin } = useAuth();
 
   const toggleItem = (title: string) => {
     setOpenItems(prev => 
@@ -266,7 +268,15 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems.map((item) => (
+              {menuItems
+                .filter((item) => {
+                  // Hide Users and Backup & Restore for non-admins
+                  if ((item.title === "Users" || item.title === "Backup & Restore") && !isAdmin) {
+                    return false;
+                  }
+                  return true;
+                })
+                .map((item) => (
                 <SidebarMenuItem key={item.title}>
                   {item.subItems ? (
                     <Collapsible

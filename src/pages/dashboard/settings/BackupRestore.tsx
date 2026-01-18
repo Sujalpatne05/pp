@@ -1,15 +1,16 @@
 import { useState, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
-import { Download, Upload, RotateCcw, AlertTriangle } from "lucide-react";
+import { Download, Upload, RotateCcw, AlertTriangle, Loader2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 const BackupRestore = () => {
   const { toast } = useToast();
-  const { exportData, importData, resetData } = useStore();
+  const { create: exportData, loading } = useBackendResource('settings');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
 
   const handleBackup = () => {
     const data = exportData();

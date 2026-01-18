@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { useStore } from "@/store/useStore";
-import { toast } from "@/components/ui/use-toast";
-import { ArrowLeft, Factory } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, Factory, Loader2 } from "lucide-react";
 import { useEffect } from "react";
 
 const sectorSchema = z.object({
@@ -24,9 +24,10 @@ type SectorFormValues = z.infer<typeof sectorSchema>;
 export default function EditSector() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { sectors, updateSector } = useStore();
+  const { data: allSectors = [], update: updateSector, loading } = useBackendResource('settings');
+  const { toast } = useToast();
   
-  const sector = sectors.find((s) => s.id === id);
+  const sector = allSectors.find((s: any) => s.id === id);
 
   const form = useForm<SectorFormValues>({
     resolver: zodResolver(sectorSchema),

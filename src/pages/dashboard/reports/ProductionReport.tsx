@@ -3,15 +3,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { Download, Calendar, Factory, Package, Clock, CheckCircle } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Download, Calendar, Factory, Package, Clock, CheckCircle, Loader2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 import { format, parseISO, isWithinInterval } from "date-fns";
 
 const COLORS = ['hsl(142, 76%, 36%)', 'hsl(262, 83%, 58%)', 'hsl(38, 92%, 50%)', 'hsl(0, 84%, 60%)'];
 
 const ProductionReport = () => {
-  const { productions, products, productionStages } = useStore();
+  const { data: productions = [], loading } = useBackendResource('production');
+  const { data: products = [] } = useBackendResource('production');
+  const { data: productionStages = [] } = useBackendResource('settings');
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
     date.setMonth(date.getMonth() - 1);

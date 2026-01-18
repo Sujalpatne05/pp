@@ -3,6 +3,8 @@ import cors from "cors";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
+import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,6 +12,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 5000;
 const DATA_DIR = path.join(__dirname, "data");
+const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
 
 // Middleware
 app.use(cors());
@@ -104,10 +107,100 @@ const generateId = () => {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 };
 
+// =====================
+// Auth & RBAC helpers
+// =====================
+
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers["authorization"];
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res
+      .status(401)
+      .json({ success: false, error: "Missing or invalid Authorization header" });
+  }
+  const token = authHeader.split(" ")[1];
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+    req.user = payload;
+    next();
+  } catch (err) {
+    return res.status(401).json({ success: false, error: "Invalid or expired token" });
+  }
+};
+
+const authorize = (roles = []) => (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, error: "Unauthorized" });
+  }
+  if (roles.length > 0 && !roles.includes(req.user.role)) {
+    return res.status(403).json({ success: false, error: "Forbidden" });
+  }
+  next();
+};
+
+const authorizeSelfOrRoles = (roles = []) => (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, error: "Unauthorized" });
+  }
+  if (req.params?.id && req.params.id === req.user.id) {
+    return next();
+  }
+  if (roles.length > 0 && roles.includes(req.user.role)) {
+    return next();
+  }
+  return res.status(403).json({ success: false, error: "Forbidden" });
+};
+
+// Seed default users if none exist
+const seedDefaultUsers = async () => {
+  const users = await readData("users.json");
+  if (Array.isArray(users.data) && users.data.length === 0) {
+    const now = new Date().toISOString();
+    const defaults = [
+      {
+        id: generateId(),
+        name: "Super Admin",
+        username: "superadmin",
+        email: "superadmin@example.com",
+        role: "super_admin",
+        status: "active",
+        password: "password",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: generateId(),
+        name: "Admin User",
+        username: "admin",
+        email: "admin@example.com",
+        role: "admin",
+        status: "active",
+        password: "password",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: generateId(),
+        name: "Regular User",
+        username: "user",
+        email: "user@example.com",
+        role: "user",
+        status: "active",
+        password: "password",
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+
+    await writeData("users.json", defaults);
+    console.log("✓ Seeded default users (dev only)");
+  }
+};
+
 // Generic CRUD endpoints factory
-const createCrudEndpoints = (resource, filename) => {
+const createCrudEndpoints = (resource, filename, access = {}) => {
   // GET all records
-  app.get(`/api/${resource}`, async (req, res) => {
+  app.get(`/api/${resource}`, ...(access.getAll || []), async (req, res) => {
     try {
       const result = await readData(filename);
       res.json({
@@ -122,7 +215,7 @@ const createCrudEndpoints = (resource, filename) => {
   });
 
   // GET single record by ID
-  app.get(`/api/${resource}/:id`, async (req, res) => {
+  app.get(`/api/${resource}/:id`, ...(access.getOne || []), async (req, res) => {
     try {
       const result = await readData(filename);
       const record = result.data.find((item) => item.id === req.params.id);
@@ -138,7 +231,7 @@ const createCrudEndpoints = (resource, filename) => {
   });
 
   // POST - Create new record
-  app.post(`/api/${resource}`, async (req, res) => {
+  app.post(`/api/${resource}`, ...(access.create || []), async (req, res) => {
     try {
       const result = await readData(filename);
       const newRecord = {
@@ -162,7 +255,7 @@ const createCrudEndpoints = (resource, filename) => {
   });
 
   // PUT - Update existing record
-  app.put(`/api/${resource}/:id`, async (req, res) => {
+  app.put(`/api/${resource}/:id`, ...(access.update || []), async (req, res) => {
     try {
       const result = await readData(filename);
       const index = result.data.findIndex((item) => item.id === req.params.id);
@@ -191,7 +284,7 @@ const createCrudEndpoints = (resource, filename) => {
   });
 
   // DELETE - Delete record
-  app.delete(`/api/${resource}/:id`, async (req, res) => {
+  app.delete(`/api/${resource}/:id`, ...(access.delete || []), async (req, res) => {
     try {
       const result = await readData(filename);
       const index = result.data.findIndex((item) => item.id === req.params.id);
@@ -233,10 +326,38 @@ const resources = [
   { name: "settings", file: "settings.json" },
   { name: "reports", file: "reports.json" },
   { name: "accounting", file: "accounting.json" },
+  // Additional resources for frontend integration
+  { name: "product-categories", file: "product-categories.json" },
+  { name: "rm-categories", file: "rm-categories.json" },
+  { name: "expense-categories", file: "expense-categories.json" },
+  { name: "non-inventory-items", file: "non-inventory-items.json" },
+  { name: "accounts", file: "accounts.json" },
+  { name: "transactions", file: "transactions.json" },
+  { name: "units", file: "units.json" },
 ];
 
+// Default access: reads require login; writes require admin/super_admin
+const defaultAccess = {
+  getAll: [authenticateToken, authorize(["user", "admin", "super_admin"])],
+  getOne: [authenticateToken, authorize(["user", "admin", "super_admin"])],
+  create: [authenticateToken, authorize(["admin", "super_admin"])],
+  update: [authenticateToken, authorize(["admin", "super_admin"])],
+  delete: [authenticateToken, authorize(["admin", "super_admin"])],
+};
+
 resources.forEach((resource) => {
-  createCrudEndpoints(resource.name, resource.file);
+  if (resource.name === "users") {
+    const usersAccess = {
+      getAll: [authenticateToken, authorize(["admin", "super_admin"])],
+      getOne: [authenticateToken, authorizeSelfOrRoles(["admin", "super_admin"])],
+      create: [authenticateToken, authorize(["super_admin"])],
+      update: [authenticateToken, authorize(["super_admin"])],
+      delete: [authenticateToken, authorize(["super_admin"])],
+    };
+    createCrudEndpoints(resource.name, resource.file, usersAccess);
+  } else {
+    createCrudEndpoints(resource.name, resource.file, defaultAccess);
+  }
 });
 
 // Health check endpoint
@@ -250,7 +371,7 @@ app.get("/api/health", (req, res) => {
 });
 
 // Get all data (for viewing everything at once)
-app.get("/api/all-data", async (req, res) => {
+app.get("/api/all-data", authenticateToken, authorize(["admin", "super_admin"]), async (req, res) => {
   try {
     const allData = {};
 
@@ -269,7 +390,7 @@ app.get("/api/all-data", async (req, res) => {
 });
 
 // Export all data as backup
-app.get("/api/backup", async (req, res) => {
+app.get("/api/backup", authenticateToken, authorize(["admin", "super_admin"]), async (req, res) => {
   try {
     const backup = {};
 
@@ -293,7 +414,7 @@ app.get("/api/backup", async (req, res) => {
 });
 
 // Clear all data (use with caution!)
-app.post("/api/clear-all", async (req, res) => {
+app.post("/api/clear-all", authenticateToken, authorize(["super_admin"]), async (req, res) => {
   try {
     for (const resource of resources) {
       await writeData(resource.file, []);
@@ -307,6 +428,42 @@ app.post("/api/clear-all", async (req, res) => {
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
+});
+
+// Auth routes (MUST be before 404 handler)
+app.post("/api/auth/login", async (req, res) => {
+  const { email, username, password } = req.body || {};
+  if (!password || (!email && !username)) {
+    return res.status(400).json({ success: false, error: "Email or username and password are required" });
+  }
+  try {
+    const users = await readData("users.json");
+    const user = users.data.find(
+      (u) => (email && u.email === email) || (username && u.username === username)
+    );
+    if (!user) {
+      return res.status(401).json({ success: false, error: "Invalid credentials" });
+    }
+
+    const hasHash = !!user.passwordHash;
+    const ok = hasHash ? bcrypt.compareSync(password, user.passwordHash) : user.password === password;
+    if (!ok) {
+      return res.status(401).json({ success: false, error: "Invalid credentials" });
+    }
+
+    const token = jwt.sign(
+      { id: user.id, role: user.role, name: user.name, email: user.email, username: user.username },
+      JWT_SECRET,
+      { expiresIn: "8h" }
+    );
+    return res.json({ success: true, token, user: { id: user.id, role: user.role, name: user.name, email: user.email, username: user.username } });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/auth/me", authenticateToken, (req, res) => {
+  res.json({ success: true, user: req.user });
 });
 
 // 404 handler
@@ -328,8 +485,10 @@ app.use((err, req, res, next) => {
 });
 
 // Start server with port conflict handling
+
 const startServer = async (port = PORT) => {
   await initializeDataFiles();
+  await seedDefaultUsers();
 
   const server = app
     .listen(port, () => {
@@ -349,6 +508,9 @@ const startServer = async (port = PORT) => {
       console.log("   - GET  /api/all-data (view all data)");
       console.log("   - GET  /api/backup (download backup)");
       console.log("   - POST /api/clear-all (clear all data)");
+      console.log("\n   Auth Endpoints:");
+      console.log("   - POST /api/auth/login (get JWT token)");
+      console.log("   - GET  /api/auth/me (current user)");
       console.log("   ================================\n");
     })
     .on("error", (err) => {

@@ -5,13 +5,15 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
+import { Loader2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
 
 const AddPayroll = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { employees, addPayroll } = useStore();
+  const { data: employees = [] } = useBackendResource('users');
+  const { create: addPayroll, loading } = useBackendResource('payroll');
   const [form, setForm] = useState({
     employeeId: "",
     month: new Date().toISOString().slice(0, 7),
@@ -32,26 +34,34 @@ const AddPayroll = () => {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.employeeId || !form.basicSalary) {
       toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
       return;
     }
 
-    addPayroll({
-      employeeId: form.employeeId,
-      employeeName: selectedEmployee?.name || "",
-      month: form.month,
-      basicSalary: Number(form.basicSalary),
-      bonus: Number(form.bonus),
-      deductions: Number(form.deductions),
-      netSalary,
-      status: "pending",
-    });
+    try {
+      const result = await addPayroll({
+        employeeId: form.employeeId,
+        employeeName: selectedEmployee?.name || "",
+        month: form.month,
+        basicSalary: Number(form.basicSalary),
+        bonus: Number(form.bonus),
+        deductions: Number(form.deductions),
+        netSalary,
+        status: "pending",
+      });
 
-    toast({ title: "Success", description: "Payroll created successfully" });
-    navigate("/dashboard/payroll/list");
+      if (result.success) {
+        toast({ title: "✅ Success", description: "Payroll created successfully" });
+        navigate("/dashboard/payroll/list");
+      } else {
+        throw new Error(result.error || "Failed to create payroll");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to create payroll", variant: "destructive" });
+    }
   };
 
   return (
@@ -97,7 +107,9 @@ const AddPayroll = () => {
             <div className="p-4 bg-muted rounded-lg">
               <p className="text-lg font-semibold">Net Salary: ₹{netSalary.toFixed(2)}</p>
             </div>
-            <Button type="submit" className="w-full">Create Payroll</Button>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating...</> : "Create Payroll"}
+            </Button>
           </form>
         </CardContent>
       </Card>

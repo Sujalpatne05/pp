@@ -23,8 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
-import { ArrowLeft, Save } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { ArrowLeft, Save, Loader2 } from "lucide-react";
 
 const taxSettingsSchema = z.object({
   defaultTaxRate: z.coerce.number().min(0).max(100, "Tax rate must be between 0 and 100"),
@@ -39,7 +39,8 @@ type TaxSettingsFormValues = z.infer<typeof taxSettingsSchema>;
 
 const TaxSettings = () => {
   const navigate = useNavigate();
-  const { companyProfile, updateCompanyProfile } = useStore();
+  const { data: companyData = [], update: updateCompanyProfile, loading } = useBackendResource('settings');
+  const companyProfile = companyData[0] || {};
   const [isSaving, setIsSaving] = useState(false);
 
   const form = useForm<TaxSettingsFormValues>({
@@ -57,12 +58,16 @@ const TaxSettings = () => {
   const onSubmit = async (data: TaxSettingsFormValues) => {
     setIsSaving(true);
     try {
-      updateCompanyProfile({
+      const result = await updateCompanyProfile(companyProfile.id || 'default', {
         taxNumber: data.taxNumber,
       });
-      setTimeout(() => {
-        navigate("/dashboard/settings");
-      }, 500);
+      if (result.success) {
+        setTimeout(() => {
+          navigate("/dashboard/settings");
+        }, 500);
+      } else {
+        throw new Error(result.error || "Failed to save tax settings");
+      }
     } catch (error) {
       console.error("Error saving tax settings:", error);
     } finally {

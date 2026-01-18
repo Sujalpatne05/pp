@@ -4,9 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -16,7 +16,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const AccountList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { accounts, updateAccount, deleteAccount } = useStore();
+  const { data: accounts = [], update: updateAccount, remove: deleteAccount, loading } = useBackendResource('accounts');
   const [searchQuery, setSearchQuery] = useState("");
   const [editingAccount, setEditingAccount] = useState<any>(null);
   const [editForm, setEditForm] = useState({ name: "", type: "bank" as "bank" | "cash" | "mobile", accountNumber: "" });
@@ -32,17 +32,33 @@ const AccountList = () => {
     setEditForm({ name: account.name, type: account.type, accountNumber: account.accountNumber });
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (editingAccount) {
-      updateAccount(editingAccount.id, editForm);
-      toast({ title: "Success", description: "Account updated successfully" });
-      setEditingAccount(null);
+      try {
+        const result = await updateAccount(editingAccount.id, editForm);
+        if (result.success) {
+          toast({ title: "✅ Success", description: "Account updated successfully" });
+          setEditingAccount(null);
+        } else {
+          throw new Error(result.error || "Failed to update account");
+        }
+      } catch (error: any) {
+        toast({ title: "❌ Error", description: error.message || "Failed to update account", variant: "destructive" });
+      }
     }
   };
 
-  const handleDelete = (id: string) => {
-    deleteAccount(id);
-    toast({ title: "Success", description: "Account deleted successfully" });
+  const handleDelete = async (id: string) => {
+    try {
+      const result = await deleteAccount(id);
+      if (result.success) {
+        toast({ title: "✅ Success", description: "Account deleted successfully" });
+      } else {
+        throw new Error(result.error || "Failed to delete account");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to delete account", variant: "destructive" });
+    }
   };
 
   return (

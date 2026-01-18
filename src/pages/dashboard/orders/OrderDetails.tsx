@@ -2,15 +2,17 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Edit, Trash2, Download } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, Download, Loader2 } from "lucide-react";
 
 const OrderDetails = () => {
   const { orderId } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { quotations, customers, products, updateQuotation, deleteQuotation } = useStore();
+  const { data: quotations = [], update, remove, loading } = useBackendResource('quotations');
+  const { data: customers = [] } = useBackendResource('parties');
+  const { data: products = [] } = useBackendResource('production');
 
   const order = quotations.find((q) => q.id === orderId);
   const customer = order ? customers.find((c) => c.id === order.customerId) : null;

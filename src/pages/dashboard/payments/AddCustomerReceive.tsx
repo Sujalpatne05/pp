@@ -5,13 +5,16 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
+import { Loader2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
 
 const AddCustomerReceive = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { customers, addCustomerReceive, updateCustomer } = useStore();
+  const { data: customers = [] } = useBackendResource('parties');
+  const { create: addCustomerReceive, loading } = useBackendResource('payments');
+  const { update: updateCustomer } = useBackendResource('parties');
   const [form, setForm] = useState({
     customerId: "",
     amount: "",
@@ -22,28 +25,35 @@ const AddCustomerReceive = () => {
 
   const selectedCustomer = customers.find(c => c.id === form.customerId);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.customerId || !form.amount) {
       toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
       return;
     }
 
-    const amount = Number(form.amount);
-    addCustomerReceive({
-      customerId: form.customerId,
-      amount,
-      date: form.date,
-      paymentMethod: form.paymentMethod,
-      reference: form.reference || `REC-₹{String(Date.now()).slice(-6)}`,
-    });
+    try {
+      const amount = Number(form.amount);
+      const result = await addCustomerReceive({
+        customerId: form.customerId,
+        amount,
+        date: form.date,
+        paymentMethod: form.paymentMethod,
+        reference: form.reference || `REC-${String(Date.now()).slice(-6)}`,
+      });
 
-    if (selectedCustomer) {
-      updateCustomer(form.customerId, { balance: Math.max(0, selectedCustomer.balance - amount) });
+      if (result.success) {
+        if (selectedCustomer) {
+          await updateCustomer(form.customerId, { balance: Math.max(0, selectedCustomer.balance - amount) });
+        }
+        toast({ title: "✅ Success", description: "Payment received successfully" });
+        navigate("/dashboard/customer-receives/list");
+      } else {
+        throw new Error(result.error || "Failed to record payment");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to record payment", variant: "destructive" });
     }
-
-    toast({ title: "Success", description: "Payment received successfully" });
-    navigate("/dashboard/customer-receives/list");
   };
 
   return (
@@ -99,7 +109,9 @@ const AddCustomerReceive = () => {
                 <Input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} placeholder="Payment reference" />
               </div>
             </div>
-            <Button type="submit" className="w-full">Save Payment</Button>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : "Save Payment"}
+            </Button>
           </form>
         </CardContent>
       </Card>

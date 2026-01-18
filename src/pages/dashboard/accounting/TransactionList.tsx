@@ -6,11 +6,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Download, ArrowUpCircle, ArrowDownCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 
 const TransactionList = () => {
   const navigate = useNavigate();
-  const { transactions, accounts } = useStore();
+  const { data: transactions = [] } = useBackendResource('transactions');
+  const { data: accounts = [] } = useBackendResource('accounts');
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredTransactions = transactions.filter((t) =>

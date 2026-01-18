@@ -9,8 +9,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
-import { ArrowLeft, Upload, AlertCircle, CheckCircle2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, Upload, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 
 interface ImportData {
   products?: Array<{
@@ -43,7 +44,8 @@ interface ImportData {
 
 const DataImport = () => {
   const navigate = useNavigate();
-  const store = useStore();
+  const { create: importData, loading } = useBackendResource('settings');
+  const { toast } = useToast();
   const [importType, setImportType] = useState<keyof ImportData | "">("");
   const [file, setFile] = useState<File | null>(null);
   const [importProgress, setImportProgress] = useState(0);

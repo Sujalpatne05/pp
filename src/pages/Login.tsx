@@ -4,16 +4,32 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import heroImage from "@/assets/hero-login.jpg";
+import api from "@/services/api";
 
 const Login = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // For demo purposes, navigate to dashboard
-    navigate("/dashboard/overview");
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.login({ email, password });
+      if (res.success && (res as any).token) {
+        localStorage.setItem("token", (res as any).token);
+        navigate("/dashboard/overview");
+      } else {
+        setError(res.error || "Login failed");
+      }
+    } catch (err: any) {
+      setError(err?.message || "Login failed");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -53,7 +69,7 @@ const Login = () => {
               <Input
                 id="email"
                 type="email"
-                placeholder="admin@doorsoft.co"
+                placeholder="admin@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -76,8 +92,11 @@ const Login = () => {
               />
             </div>
 
-            <Button type="submit" className="w-full h-10 sm:h-12 text-sm sm:text-base font-medium">
-              SUBMIT
+            {error && (
+              <div className="text-destructive text-sm mb-2">{error}</div>
+            )}
+            <Button type="submit" disabled={loading} className="w-full h-10 sm:h-12 text-sm sm:text-base font-medium">
+              {loading ? "Signing in..." : "SUBMIT"}
             </Button>
 
             <div className="text-center">
@@ -87,27 +106,51 @@ const Login = () => {
             </div>
           </form>
 
-          {/* Demo Credentials Table */}
+          {/* Dev Credentials */}
           <div className="mt-6 sm:mt-8 p-3 sm:p-4 bg-muted/50 rounded-lg">
-            <div className="grid grid-cols-3 gap-2 sm:gap-4 text-xs sm:text-sm font-medium mb-2">
-              <div>Email</div>
+            <div className="grid grid-cols-4 gap-2 sm:gap-4 text-xs sm:text-sm font-medium mb-2">
+              <div>Role</div>
+              <div>Username</div>
               <div>Password</div>
               <div>Actions</div>
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:gap-4 text-xs sm:text-sm items-center">
-              <div>admin@doorsoft.co</div>
-              <div>123456</div>
-              <div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => navigate("/dashboard/overview")}
-                  className="h-8 text-xs sm:text-sm"
-                >
-                  →
-                </Button>
+            {[
+              { role: "Super Admin", username: "superadmin", password: "password" },
+              { role: "Admin", username: "admin", password: "password" },
+              { role: "User", username: "user", password: "password" },
+            ].map((row) => (
+              <div key={row.username} className="grid grid-cols-4 gap-2 sm:gap-4 text-xs sm:text-sm items-center">
+                <div>{row.role}</div>
+                <div>{row.username}</div>
+                <div>{row.password}</div>
+                <div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={async () => {
+                      setLoading(true);
+                      setError(null);
+                      try {
+                        const res = await api.login({ username: row.username, password: row.password });
+                        if (res.success && (res as any).token) {
+                          localStorage.setItem("token", (res as any).token);
+                          navigate("/dashboard/overview");
+                        } else {
+                          setError(res.error || "Login failed");
+                        }
+                      } catch (err: any) {
+                        setError(err?.message || "Login failed");
+                      } finally {
+                        setLoading(false);
+                      }
+                    }}
+                    className="h-8 text-xs sm:text-sm"
+                  >
+                    →
+                  </Button>
+                </div>
               </div>
-            </div>
+            ))}
           </div>
         </div>
       </div>

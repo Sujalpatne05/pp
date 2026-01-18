@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { Download, ArrowLeft } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Download, ArrowLeft, Loader2 } from "lucide-react";
 
 interface SupplierBalance {
   supplierId: string;
@@ -16,7 +16,8 @@ interface SupplierBalance {
 
 const SupplierBalanceReport = () => {
   const navigate = useNavigate();
-  const { purchases, suppliers } = useStore();
+  const { data: purchases = [], loading } = useBackendResource('purchases');
+  const { data: suppliers = [] } = useBackendResource('parties');
 
   const reportData = useMemo(() => {
     const balanceMap: Record<string, { name: string; total: number; paid: number }> = {};

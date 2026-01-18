@@ -3,11 +3,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -15,7 +15,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const ProductCategoryList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { productCategories, updateProductCategory, deleteProductCategory } = useStore();
+  const { data: productCategories = [], update: updateProductCategory, remove: deleteProductCategory, loading } = useBackendResource('product-categories');
   const [searchQuery, setSearchQuery] = useState("");
   const [editingCategory, setEditingCategory] = useState<any>(null);
   const [editForm, setEditForm] = useState({ name: "", description: "" });
@@ -29,17 +29,33 @@ const ProductCategoryList = () => {
     setEditForm({ name: category.name, description: category.description });
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (editingCategory) {
-      updateProductCategory(editingCategory.id, editForm);
-      toast({ title: "Success", description: "Category updated successfully" });
-      setEditingCategory(null);
+      try {
+        const result = await updateProductCategory(editingCategory.id, editForm);
+        if (result.success) {
+          toast({ title: "✅ Success", description: "Category updated successfully" });
+          setEditingCategory(null);
+        } else {
+          throw new Error(result.error || "Failed to update category");
+        }
+      } catch (error: any) {
+        toast({ title: "❌ Error", description: error.message || "Failed to update category", variant: "destructive" });
+      }
     }
   };
 
-  const handleDelete = (id: string) => {
-    deleteProductCategory(id);
-    toast({ title: "Success", description: "Category deleted successfully" });
+  const handleDelete = async (id: string) => {
+    try {
+      const result = await deleteProductCategory(id);
+      if (result.success) {
+        toast({ title: "✅ Success", description: "Category deleted successfully" });
+      } else {
+        throw new Error(result.error || "Failed to delete category");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to delete category", variant: "destructive" });
+    }
   };
 
   return (

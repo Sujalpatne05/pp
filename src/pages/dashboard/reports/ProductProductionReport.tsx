@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStore } from "@/store/useStore";
-import { Download, ArrowLeft } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Download, ArrowLeft, Loader2 } from "lucide-react";
 
 interface ProductProductionData {
   productId: string;
@@ -17,7 +17,8 @@ interface ProductProductionData {
 
 const ProductProductionReport = () => {
   const navigate = useNavigate();
-  const { productions, products } = useStore();
+  const { data: productions = [], loading } = useBackendResource('production');
+  const { data: products = [] } = useBackendResource('production');
 
   const reportData = useMemo(() => {
     const productMap: Record<string, { name: string; total: number; completed: number; running: number }> = {};

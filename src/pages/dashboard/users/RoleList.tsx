@@ -6,8 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
-import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { Plus, Search, Pencil, Trash2, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -32,9 +32,14 @@ const permissions = [
 const RoleList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { roles, updateRole, deleteRole, users } = useStore();
+  
+  // ✅ NEW: Backend hooks instead of useStore
+  const { data: roles = [], update: updateRole, remove: deleteRole, loading } = useBackendResource("roles");
+  const usersHook = useBackendResource("users");
+  const { data: users = [] } = usersHook;
+  
   const [searchTerm, setSearchTerm] = useState("");
-  const [editingRole, setEditingRole] = useState<typeof roles[0] | null>(null);
+  const [editingRole, setEditingRole] = useState<any>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
@@ -43,24 +48,36 @@ const RoleList = () => {
     role.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleEdit = (role: typeof roles[0]) => {
+  const handleEdit = (role: any) => {
     setEditingRole(role);
     setEditName(role.name);
-    setEditPermissions([...role.permissions]);
+    setEditPermissions([...(role.permissions || [])]);
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!editingRole || !editName.trim()) return;
     
-    updateRole(editingRole.id, { name: editName, permissions: editPermissions });
-    toast({
-      title: "Role Updated",
-      description: `Role "${editName}" has been updated.`,
-    });
-    setEditingRole(null);
+    try {
+      const result = await updateRole(editingRole.id, { name: editName, permissions: editPermissions });
+      if (result.success) {
+        toast({
+          title: "✅ Role Updated",
+          description: `Role "${editName}" has been updated.`,
+        });
+        setEditingRole(null);
+      } else {
+        throw new Error(result.error || "Failed to update role");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update role",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteId) return;
     
     const usersWithRole = users.filter(u => u.roleId === deleteId);
@@ -74,11 +91,23 @@ const RoleList = () => {
       return;
     }
     
-    deleteRole(deleteId);
-    toast({
-      title: "Role Deleted",
-      description: "The role has been deleted.",
-    });
+    try {
+      const result = await deleteRole(deleteId);
+      if (result.success) {
+        toast({
+          title: "✅ Role Deleted",
+          description: "The role has been deleted.",
+        });
+      } else {
+        throw new Error(result.error || "Failed to delete role");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete role",
+        variant: "destructive",
+      });
+    }
     setDeleteId(null);
   };
 

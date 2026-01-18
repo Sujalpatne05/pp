@@ -6,13 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
+import { Loader2 } from "lucide-react";
 
 const AddTransaction = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { accounts, addTransaction, updateAccount } = useStore();
+  const { data: accounts = [] } = useBackendResource('accounts');
+  const { create: addTransaction, loading: transactionLoading } = useBackendResource('transactions');
+  const { update: updateAccount, loading: accountLoading } = useBackendResource('accounts');
   const [form, setForm] = useState({
     accountId: "",
     type: "deposit" as "deposit" | "withdraw",
@@ -21,7 +24,9 @@ const AddTransaction = () => {
     description: ""
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const loading = transactionLoading || accountLoading;
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.accountId || !form.amount) {
       toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
@@ -37,21 +42,28 @@ const AddTransaction = () => {
       return;
     }
 
-    addTransaction({
-      accountId: form.accountId,
-      type: form.type,
-      amount,
-      date: form.date,
-      description: form.description,
-    });
+    try {
+      const result = await addTransaction({
+        accountId: form.accountId,
+        type: form.type,
+        amount,
+        date: form.date,
+        description: form.description,
+      });
 
-    const newBalance = form.type === "deposit" 
-      ? account.balance + amount 
-      : account.balance - amount;
-    updateAccount(form.accountId, { balance: newBalance });
-
-    toast({ title: "Success", description: "Transaction recorded successfully" });
-    navigate("/dashboard/accounting/transactions");
+      if (result.success) {
+        const newBalance = form.type === "deposit" 
+          ? account.balance + amount 
+          : account.balance - amount;
+        await updateAccount(form.accountId, { balance: newBalance });
+        toast({ title: "✅ Success", description: "Transaction recorded successfully" });
+        navigate("/dashboard/accounting/transactions");
+      } else {
+        throw new Error(result.error || "Failed to record transaction");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to record transaction", variant: "destructive" });
+    }
   };
 
   return (
@@ -100,7 +112,9 @@ const AddTransaction = () => {
               <Label>Description</Label>
               <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Transaction description" />
             </div>
-            <Button type="submit" className="w-full">Save Transaction</Button>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</> : "Save Transaction"}
+            </Button>
           </form>
         </CardContent>
       </Card>

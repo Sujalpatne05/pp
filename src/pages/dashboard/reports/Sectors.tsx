@@ -6,10 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useStore } from "@/store/useStore";
-import { Factory, Plus, Pencil, Trash2, Filter } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
+import { useToast } from "@/hooks/use-toast";
+import { Factory, Plus, Pencil, Trash2, Filter, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "@/components/ui/use-toast";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,31 +22,56 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export default function Sectors() {
-  const { sectors, deleteSector, updateSector } = useStore();
+  const { data: sectors = [], update: updateSector, remove: deleteSector, loading } = useBackendResource('settings');
+  const { toast } = useToast();
   const navigate = useNavigate();
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [sortBy, setSortBy] = useState<"name-asc" | "name-desc" | "created-new" | "created-old">("name-asc");
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (deleteId) {
-      deleteSector(deleteId);
-      toast({
-        title: "Sector Deleted",
-        description: "The sector has been deleted successfully.",
-      });
+      try {
+        const result = await deleteSector(deleteId);
+        if (result.success) {
+          toast({
+            title: "✅ Sector Deleted",
+            description: "The sector has been deleted successfully.",
+          });
+        } else {
+          throw new Error(result.error || "Failed to delete sector");
+        }
+      } catch (error: any) {
+        toast({
+          title: "❌ Error",
+          description: error.message || "Failed to delete sector",
+          variant: "destructive",
+        });
+      }
       setDeleteId(null);
     }
   };
 
-  const handleToggleStatus = (id: string, current: "active" | "inactive") => {
+  const handleToggleStatus = async (id: string, current: "active" | "inactive") => {
     const next = current === "active" ? "inactive" : "active";
-    updateSector(id, { status: next });
-    toast({
-      title: "Status updated",
-      description: `Sector status changed to ${next}.`,
-    });
+    try {
+      const result = await updateSector(id, { status: next });
+      if (result.success) {
+        toast({
+          title: "✅ Status updated",
+          description: `Sector status changed to ${next}.`,
+        });
+      } else {
+        throw new Error(result.error || "Failed to update status");
+      }
+    } catch (error: any) {
+      toast({
+        title: "❌ Error",
+        description: error.message || "Failed to update status",
+        variant: "destructive",
+      });
+    }
   };
 
   const filteredSectors = useMemo(() => {

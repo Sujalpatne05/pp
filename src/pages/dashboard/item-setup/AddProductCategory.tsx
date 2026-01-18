@@ -5,25 +5,34 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 import { useToast } from "@/hooks/use-toast";
+import { Loader2 } from "lucide-react";
 
 const AddProductCategory = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { addProductCategory } = useStore();
+  const { create: addProductCategory, loading } = useBackendResource('product-categories');
   const [form, setForm] = useState({ name: "", description: "" });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name) {
       toast({ title: "Error", description: "Name is required", variant: "destructive" });
       return;
     }
 
-    addProductCategory({ name: form.name, description: form.description });
-    toast({ title: "Success", description: "Category added successfully" });
-    navigate("/dashboard/item-setup/product-categories");
+    try {
+      const result = await addProductCategory({ name: form.name, description: form.description });
+      if (result.success) {
+        toast({ title: "✅ Success", description: "Category added successfully" });
+        navigate("/dashboard/item-setup/product-categories");
+      } else {
+        throw new Error(result.error || "Failed to add category");
+      }
+    } catch (error: any) {
+      toast({ title: "❌ Error", description: error.message || "Failed to add category", variant: "destructive" });
+    }
   };
 
   return (
@@ -43,7 +52,9 @@ const AddProductCategory = () => {
               <Label>Description</Label>
               <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Enter description" />
             </div>
-            <Button type="submit" className="w-full">Save Category</Button>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : "Save Category"}
+            </Button>
           </form>
         </CardContent>
       </Card>

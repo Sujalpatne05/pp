@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "@/store/useStore";
+import { Loader2 } from "lucide-react";
+import { useBackendResource } from "@/hooks/useBackend";
 
 const productionLossSchema = z.object({
   productId: z.string().min(1, "Please select a product"),
@@ -26,7 +27,8 @@ type ProductionLossFormData = z.infer<typeof productionLossSchema>;
 const AddProductionLoss = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { products, addProductionLoss } = useStore();
+  const { data: products = [] } = useBackendResource('production');
+  const { create: addProductionLoss, loading } = useBackendResource('wastes');
 
   const form = useForm<ProductionLossFormData>({
     resolver: zodResolver(productionLossSchema),
@@ -40,7 +42,7 @@ const AddProductionLoss = () => {
     },
   });
 
-  const handleSubmit = (data: ProductionLossFormData) => {
+  const handleSubmit = async (data: ProductionLossFormData) => {
     const product = products.find((p) => p.id === data.productId);
     if (!product) {
       toast({
@@ -52,7 +54,7 @@ const AddProductionLoss = () => {
     }
 
     try {
-      addProductionLoss({
+      const result = await addProductionLoss({
         productId: data.productId,
         productName: product.name,
         quantity: data.quantity,
@@ -63,15 +65,19 @@ const AddProductionLoss = () => {
         createdAt: new Date().toISOString(),
       });
 
+      if (result.success) {
+        toast({
+          title: "✅ Success",
+          description: "Production loss recorded successfully",
+        });
+        navigate("/dashboard/production/loss-list");
+      } else {
+        throw new Error(result.error || "Failed to record production loss");
+      }
+    } catch (error: any) {
       toast({
-        title: "Success",
-        description: "Production loss recorded successfully",
-      });
-      navigate("/dashboard/production/loss-list");
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to record production loss",
+        title: "❌ Error",
+        description: error.message || "Failed to record production loss",
         variant: "destructive",
       });
     }

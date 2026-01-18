@@ -12,7 +12,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { useStore } from "@/store/useStore";
+import { useBackendResource } from "@/hooks/useBackend";
 
 interface CheckInRecord {
   date: string;
@@ -27,7 +27,7 @@ const CheckInOutDialog = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [todayRecord, setTodayRecord] = useState<CheckInRecord | null>(null);
   const { toast } = useToast();
-  const { attendance, addAttendance, updateAttendance } = useStore();
+  const { data: attendance = [], create, update } = useBackendResource('attendance');
 
   // Update current time every second
   useEffect(() => {
