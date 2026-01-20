@@ -18,7 +18,12 @@ const Login = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.login({ email, password });
+      // Try with username first, fallback to email
+      const credentials = email.includes('@') 
+        ? { email, password } 
+        : { username: email, password };
+      
+      const res = await api.login(credentials);
       if (res.success && (res as any).token) {
         localStorage.setItem("token", (res as any).token);
         navigate("/dashboard/overview");
@@ -64,12 +69,12 @@ const Login = () => {
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
             <div className="space-y-2">
               <Label htmlFor="email" className="text-xs sm:text-sm font-medium">
-                EMAIL <span className="text-destructive">*</span>
+                USERNAME OR EMAIL <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="email"
-                type="email"
-                placeholder="admin@example.com"
+                type="text"
+                placeholder="admin or admin@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
