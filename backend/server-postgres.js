@@ -16,7 +16,7 @@ const pool = new Pool({
   port: process.env.DB_PORT || 5432,
   database: process.env.DB_NAME || 'production_management',
   user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'postgres',
+  password: process.env.DB_PASSWORD || '0510',
 });
 
 // Test database connection
@@ -179,8 +179,18 @@ const createCrudEndpoints = (resource, tableName, access = {}) => {
         updated_at: new Date().toISOString(),
       };
 
-      const keys = Object.keys(newRecord);
-      const values = Object.values(newRecord);
+      // Ensure JSON columns get valid JSON strings (avoids invalid input syntax errors)
+      const sanitized = {};
+      for (const [key, value] of Object.entries(newRecord)) {
+        if (typeof value === "object" && value !== null) {
+          sanitized[key] = JSON.stringify(value);
+        } else {
+          sanitized[key] = value;
+        }
+      }
+
+      const keys = Object.keys(sanitized);
+      const values = Object.values(sanitized);
       const placeholders = keys.map((_, i) => `$${i + 1}`).join(', ');
 
       const query = `INSERT INTO ${tableName} (${keys.join(', ')}) VALUES (${placeholders}) RETURNING *`;
@@ -295,6 +305,33 @@ resources.forEach((resource) => {
   } else {
     createCrudEndpoints(resource.name, resource.table, defaultAccess);
   }
+});
+
+// API root endpoint
+app.get("/api", (req, res) => {
+  res.json({
+    success: true,
+    message: "Production Management System API",
+    version: "1.0.0",
+    database: "PostgreSQL",
+    endpoints: {
+      health: "/api/health",
+      auth: {
+        login: "POST /api/auth/login",
+        me: "GET /api/auth/me"
+      },
+      resources: [
+        "/api/users",
+        "/api/attendance",
+        "/api/orders",
+        "/api/production",
+        "/api/sales",
+        "/api/purchases",
+        "/api/inventory",
+        "/api/expenses"
+      ]
+    }
+  });
 });
 
 // Health check endpoint
@@ -428,6 +465,24 @@ app.post("/api/auth/login", async (req, res) => {
 
 app.get("/api/auth/me", authenticateToken, (req, res) => {
   res.json({ success: true, user: req.user });
+});
+
+// =====================
+// RESOURCE CRUD ROUTES
+// =====================
+app.get("/", (req, res) => {
+  res.json({
+    success: true,
+    message: "Production Management System API",
+    version: "1.0.0",
+    database: "PostgreSQL",
+    endpoints: {
+      health: "/api/health",
+      auth: "/api/auth/login",
+      resources: "/api/*",
+      backup: "/api/backup (GET)",
+    }
+  });
 });
 
 // 404 handler

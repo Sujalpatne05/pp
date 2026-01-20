@@ -10,15 +10,19 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import CheckInOutDialog from "@/components/CheckInOutDialog";
 import LanguageSelector from "@/components/LanguageSelector";
+import MobilePreview from "@/components/MobilePreview";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { useState } from "react";
+import { Smartphone } from "lucide-react";
 // InstallPWAButton intentionally not shown in UI
 
 const DashboardHeader = () => {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { user, refresh } = useAuth();
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
 
   const handleLogout = async () => {
     try {
@@ -40,6 +44,17 @@ const DashboardHeader = () => {
         <CheckInOutDialog />
 
         <LanguageSelector />
+
+        {/* Mobile Preview Button - Hidden on mobile */}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setShowMobilePreview(true)}
+          className="hidden lg:flex h-9 w-9 md:h-10 md:w-10"
+          title="Mobile Preview"
+        >
+          <Smartphone className="w-4 h-4" />
+        </Button>
 
         {/** Install button hidden per request **/}
 
@@ -80,6 +95,11 @@ const DashboardHeader = () => {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <MobilePreview
+        isOpen={showMobilePreview}
+        onClose={() => setShowMobilePreview(false)}
+      />
     </header>
   );
 };
